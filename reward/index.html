@@ -81,6 +81,7 @@ input:focus{outline:2px solid var(--a);border-color:transparent}
 .slot.on{border-style:solid;background:#fff;box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 4px currentColor}
 button.slot{font-family:inherit;padding:0;cursor:pointer;transition:transform .12s;position:relative}
 .slot.cry{border:2px solid #E8821A!important;background:#fff7ef!important;color:#E8821A!important;box-shadow:none!important;font-size:19px}
+.slot.lunch{border-color:#d9b36a;color:#b5892f;font-size:16px}
 .slot .mdot{position:absolute;top:-3px;right:-3px;width:10px;height:10px;border-radius:50%;background:#8a8a90;border:2px solid #fff}
 .msheetbg{position:fixed;inset:0;background:#0006;display:none;z-index:70}
 .msheetbg.on{display:block}
@@ -416,7 +417,7 @@ function openStu(sid){
   const today=(new Date().getDay()+6)%7;
   $("sbGrid").innerHTML=[0,1,2,3,4].map(d=>{
     const bits=same?((st.days||[])[d]||""):"";
-    const slots=Array.from({length:periods[d]},(_,i)=>{
+    let slots=Array.from({length:periods[d]},(_,i)=>{
       if(isOff(d,i+1))return `<div class="slot off"><span>${i+1}</span><span class="pn">조퇴</span></div>`;
       const note=memo[d+"_"+i];
       const m=(bits[i]&&bits[i]!=="0")?bits[i]:"0";
@@ -425,12 +426,16 @@ function openStu(sid){
       if(note&&note.t==="good")return `<button class="slot" data-d="${d}" data-i="${i}" title="누르면 메모">${i+1}<span class="pn">교시</span><span class="mdot"></span></button>`;
       return `<button class="slot" data-d="${d}" data-i="${i}" title="누르면 메모·도장">${i+1}<span class="pn">교시</span></button>`;
     }).join("");
+    if(st.lunch){const lm=same?((st.lunchDays||[])[d]||"0"):"0",ln=memo[d+"_L"];
+      if(lm!=="0"){const lk=lookFor(lm);slots+=`<button class="slot on" data-d="${d}" data-i="L" title="급식" style="color:${hex(lk.color)}">${iconSvg(lk.icon,20)}${ln?'<span class="mdot"></span>':''}</button>`;}
+      else if(ln&&ln.t==="warn")slots+=`<button class="slot cry" data-d="${d}" data-i="L" title="급식">😢</button>`;
+      else slots+=`<button class="slot lunch" data-d="${d}" data-i="L" title="급식">🍚<span class="pn">급식</span>${ln&&ln.t==="good"?'<span class="mdot"></span>':''}</button>`;}
     return `<div class="dayrow ${d===today?"today":""}"><div class="dl">${["월","화","수","목","금"][d]}</div><div class="slots">${slots}</div></div>`;
   }).join("");
   const staff=Object.values(cls?.staff||{}).filter(s=>s.code&&s.code!=="1").sort((a,b)=>a.code<b.code?-1:1);
   $("sbWho").innerHTML=`<span class="whochip" style="color:#1b8a4b">👍 칭찬</span><span class="whochip" style="color:#E8821A">😢 주의</span>`+(staff.length?`<span class="sb-sub" style="margin:0 4px">도장 주인</span>`+staff.map(s=>`<span class="whochip" style="color:${hex(s.color)}">${iconSvg(s.icon,15)}${esc(s.name)}</span>`).join(""):"");
-  const ms=Object.entries(memo).map(([k,v])=>{const[dd,ii]=k.split("_").map(Number);return {d:dd,i:ii,...v};}).sort((a,b)=>(a.d-b.d)||(a.i-b.i));
-  $("sbMemos").innerHTML=ms.length?`<div class="sb-sub" style="margin:12px 0 4px">이번 주 메모</div>`+ms.map(n=>`<div style="display:flex;gap:9px;padding:8px 0;border-top:1px solid #ededf1"><div style="width:30px;height:30px;border-radius:9px;flex:none;display:flex;align-items:center;justify-content:center;background:${n.t==="warn"?"#fff0dc":"#e7f7ec"};font-size:16px">${n.t==="warn"?"😢":"👍"}</div><div style="flex:1;font-size:13.5px"><b style="color:#8a8a90;font-weight:700;font-size:12px">${["월","화","수","목","금"][n.d]} ${n.i+1}교시</b><br>${esc(n.x||(n.t==="warn"?"주의가 필요했어요.":"칭찬 도장을 받았어요."))}</div></div>`).join(""):"";
+  const ms=Object.entries(memo).map(([k,v])=>{const p=k.split("_");const ii=p[1]==="L"?"L":+p[1];return {d:+p[0],i:ii,...v};}).sort((a,b)=>(a.d-b.d)||((a.i==="L"?99:a.i)-(b.i==="L"?99:b.i)));
+  $("sbMemos").innerHTML=ms.length?`<div class="sb-sub" style="margin:12px 0 4px">이번 주 메모</div>`+ms.map(n=>`<div style="display:flex;gap:9px;padding:8px 0;border-top:1px solid #ededf1"><div style="width:30px;height:30px;border-radius:9px;flex:none;display:flex;align-items:center;justify-content:center;background:${n.t==="warn"?"#fff0dc":"#e7f7ec"};font-size:16px">${n.t==="warn"?"😢":"👍"}</div><div style="flex:1;font-size:13.5px"><b style="color:#8a8a90;font-weight:700;font-size:12px">${["월","화","수","목","금"][n.d]} ${n.i==="L"?"급식":(n.i+1)+"교시"}</b><br>${esc(n.x||(n.t==="warn"?"주의가 필요했어요.":"칭찬 도장을 받았어요."))}</div></div>`).join(""):"";
   if(!$("stuDlg").open){ say("sbMsg",""); $("stuDlg").showModal(); }
 }
 // ── 도장 찍기 / 지우기 (선생님 앱과 같은 방식으로 저장) ──
@@ -451,7 +456,7 @@ async function setStampTx(sid,d,i,on){
     tx.update(ref,upd);
   });
 }
-$("sbGrid").addEventListener("click",e=>{const el=e.target.closest("button[data-d]");if(!el||!stuSid)return;openMemo(stuSid,+el.dataset.d,+el.dataset.i);});
+$("sbGrid").addEventListener("click",e=>{const el=e.target.closest("button[data-d]");if(!el||!stuSid)return;const i=el.dataset.i==="L"?"L":+el.dataset.i;openMemo(stuSid,+el.dataset.d,i);});
 
 // ── 교시 메모 (칭찬/주의 · 우는 도장) ──
 const GOOD_CHIPS=["발표를 잘했어요","친구를 도와줬어요","끝까지 해냈어요","바르게 인사했어요","수업에 집중했어요","정리정돈을 잘했어요"];
@@ -461,9 +466,9 @@ let mCur={sid:null,d:0,i:0,type:"good",stamp:true};
 function openMemo(sid,d,i){
   const st=(students.find(s=>s.id===sid))||{};const mon=mondayStr();const same=st.week===mon;
   const memo=same?(st.memo||{}):{};const ex=memo[d+"_"+i];
-  const bits=same?((st.days||[])[d]||""):"";const stamped=!!(bits[i]&&bits[i]!=="0");
+  const stamped=i==="L"?(same?((st.lunchDays||[])[d]||"0")!=="0":false):(()=>{const bits=same?((st.days||[])[d]||""):"";return !!(bits[i]&&bits[i]!=="0");})();
   mCur={sid,d,i,type:ex?ex.t:"good",stamp:ex?(ex.t==="good"&&stamped):true};
-  $("mTitle").textContent=`${SH[d]}요일 ${i+1}교시`;
+  $("mTitle").textContent=i==="L"?`${SH[d]}요일 급식`:`${SH[d]}요일 ${i+1}교시`;
   $("mText").value=ex?(ex.x||""):"";
   mSetType(mCur.type,true);
   $("mDel").style.display=(ex||stamped)?"":"none";
@@ -498,13 +503,14 @@ async function saveMemoTx(sid,d,i,type,text,stampOn,del){
     const snap=await tx.get(ref);const s=snap.data()||{};
     const{periods}=getPL(s);const mon=mondayStr();const same=s.week===mon;
     const arr=[0,1,2,3,4].map(dd=>{const bits=same?((s.days||[])[dd]||""):"";return Array.from({length:periods[dd]},(_,k)=>(bits[k]&&bits[k]!=="0")?bits[k]:"0");});
+    const lunchArr=[0,1,2,3,4].map(dd=>{const v=same?((s.lunchDays||[])[dd]||"0"):"0";return (v&&v!=="0")?v:"0";});
     const memo=same?Object.assign({},s.memo||{}):{};
     const upd={};
     if(!same){const rec=storedWeekRec(s);if(rec)upd.hist=(s.hist||[]).filter(h=>h.w!==rec.w).concat([rec]).sort((a,b)=>a.w<b.w?-1:1).slice(-60);}
     const key=d+"_"+i;
-    if(del){arr[d][i]="0";delete memo[key];}
-    else{arr[d][i]=(type==="good"&&stampOn)?code:"0";memo[key]={t:type,x:text,by:code,at:Date.now()};}
-    upd.week=mon;upd.days=arr.map(a=>a.join(""));upd.memo=memo;upd.updatedAt=serverTimestamp();
+    if(del){if(i==="L")lunchArr[d]="0";else arr[d][i]="0";delete memo[key];}
+    else{const mk=(type==="good"&&stampOn)?code:"0";if(i==="L")lunchArr[d]=mk;else arr[d][i]=mk;memo[key]={t:type,x:text,by:code,at:Date.now()};}
+    upd.week=mon;upd.days=arr.map(a=>a.join(""));upd.lunchDays=lunchArr;upd.memo=memo;upd.updatedAt=serverTimestamp();
     upd.last={at:Date.now(),d,i,by:code,t:type};
     tx.update(ref,upd);
   });
