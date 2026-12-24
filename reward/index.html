@@ -417,7 +417,7 @@ function openStu(sid){
   const today=(new Date().getDay()+6)%7;
   $("sbGrid").innerHTML=[0,1,2,3,4].map(d=>{
     const bits=same?((st.days||[])[d]||""):"";
-    let slots=Array.from({length:periods[d]},(_,i)=>{
+    const cells=Array.from({length:periods[d]},(_,i)=>{
       if(isOff(d,i+1))return `<div class="slot off"><span>${i+1}</span><span class="pn">조퇴</span></div>`;
       const note=memo[d+"_"+i];
       const m=(bits[i]&&bits[i]!=="0")?bits[i]:"0";
@@ -425,11 +425,13 @@ function openStu(sid){
       if(note&&note.t==="warn")return `<button class="slot cry" data-d="${d}" data-i="${i}" title="누르면 메모">😢</button>`;
       if(note&&note.t==="good")return `<button class="slot" data-d="${d}" data-i="${i}" title="누르면 메모">${i+1}<span class="pn">교시</span><span class="mdot"></span></button>`;
       return `<button class="slot" data-d="${d}" data-i="${i}" title="누르면 메모·도장">${i+1}<span class="pn">교시</span></button>`;
-    }).join("");
-    if(st.lunch){const lm=same?((st.lunchDays||[])[d]||"0"):"0",ln=memo[d+"_L"];
-      if(lm!=="0"){const lk=lookFor(lm);slots+=`<button class="slot on" data-d="${d}" data-i="L" title="급식" style="color:${hex(lk.color)}">${iconSvg(lk.icon,20)}${ln?'<span class="mdot"></span>':''}</button>`;}
-      else if(ln&&ln.t==="warn")slots+=`<button class="slot cry" data-d="${d}" data-i="L" title="급식">😢</button>`;
-      else slots+=`<button class="slot lunch" data-d="${d}" data-i="L" title="급식">🍚<span class="pn">급식</span>${ln&&ln.t==="good"?'<span class="mdot"></span>':''}</button>`;}
+    });
+    if(st.lunch){const lm=same?((st.lunchDays||[])[d]||"0"):"0",ln=memo[d+"_L"];let lhtml;
+      if(lm!=="0"){const lk=lookFor(lm);lhtml=`<button class="slot on" data-d="${d}" data-i="L" title="급식" style="color:${hex(lk.color)}">${iconSvg(lk.icon,20)}${ln?'<span class="mdot"></span>':''}</button>`;}
+      else if(ln&&ln.t==="warn")lhtml=`<button class="slot cry" data-d="${d}" data-i="L" title="급식">😢</button>`;
+      else lhtml=`<button class="slot lunch" data-d="${d}" data-i="L" title="급식">🍚<span class="pn">급식</span>${ln&&ln.t==="good"?'<span class="mdot"></span>':''}</button>`;
+      cells.splice(Math.min(4,cells.length),0,lhtml);}
+    const slots=cells.join("");
     return `<div class="dayrow ${d===today?"today":""}"><div class="dl">${["월","화","수","목","금"][d]}</div><div class="slots">${slots}</div></div>`;
   }).join("");
   const staff=Object.values(cls?.staff||{}).filter(s=>s.code&&s.code!=="1").sort((a,b)=>a.code<b.code?-1:1);
