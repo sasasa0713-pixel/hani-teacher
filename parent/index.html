@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>우리 아이 소식</title>
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="우리 아이 소식">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--a:#FF5A4E;--ad:#c9372c;--g:#1b8a4b;--w:#b85c00;--wl:#E8821A;--ink:#17171a;--m:#6b6b72;--line:#e6e6ea;--bg:#f6f6f8}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Pretendard","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;max-width:520px;margin:0 auto;line-height:1.5}
+.hidden{display:none!important}
+header{background:#000;color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+header b{font-size:15px;font-weight:700}
+.stamp{display:inline-block;color:var(--a);border:3px solid var(--a);border-radius:12px;padding:0 10px;font-size:17px;font-weight:900;transform:rotate(-4deg);white-space:nowrap}
+main,.wrap{padding:16px 16px 100px;display:flex;flex-direction:column;gap:14px}
+.wrap{padding-top:36px}
+.wrap>.stamp{align-self:center;font-size:22px;padding:3px 14px}
+h1{font-size:22px;text-align:center}h2{font-size:17px;margin-bottom:8px}
+.card{background:#fff;border-radius:18px;padding:16px;box-shadow:0 1px 3px #0000000f}
+.note{font-size:14px;color:var(--m)}
+label.f{display:block;font-size:14px;font-weight:700;margin:14px 0 6px}
+input[type=text]{height:50px;width:100%;border:1px solid #c9c9d0;border-radius:12px;padding:0 14px;font-size:17px;font-family:inherit;background:#fff}
+#code{text-align:center;font-size:22px;font-weight:800;letter-spacing:4px;text-transform:uppercase}
+button{min-height:46px;border:none;border-radius:12px;padding:0 16px;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;background:#ececf0;color:var(--ink)}
+button.p{background:var(--ad);color:#fff}button.full{width:100%}
+button:focus-visible,input:focus-visible{outline:3px solid #2f6fed;outline-offset:2px}
+button:disabled{opacity:.55}
+.msg{font-size:14px;min-height:21px;margin-top:8px;color:var(--ad)}.msg.ok{color:var(--g)}
+.kids{display:flex;gap:8px;overflow-x:auto;padding:2px}
+.kids button{flex:none;background:#fff;border:2px solid var(--line);border-radius:40px}
+.kids button[aria-pressed=true]{border-color:var(--ad);color:var(--ad)}
+.kids .add{color:var(--m)}
+.ban{display:flex;gap:12px;align-items:center}
+.ban .e{font-size:26px}.ban div{flex:1;font-size:14px}.ban b{display:block;font-size:15px}
+.day{font-size:14px;font-weight:800;color:var(--m);margin:14px 0 2px}.day:first-child{margin-top:0}
+.item{display:flex;gap:12px;padding:11px 0;border-top:1px solid var(--line)}
+.day+.item{border-top:none}
+.ic{width:38px;height:38px;border-radius:11px;flex:none;display:flex;align-items:center;justify-content:center;font-size:19px;background:#e7f7ec}
+.item.warn .ic{background:#fff0dc}
+.item .h{font-size:13px;color:var(--m)}.item .h b{color:var(--g)}.item.warn .h b{color:var(--w)}
+.item .x{font-size:16px;overflow-wrap:anywhere}
+.new{background:var(--ad);color:#fff;border-radius:7px;font-size:11px;font-weight:800;padding:1px 6px;margin-left:4px}
+.pct{font-size:34px;font-weight:900;line-height:1.1}
+.sum{display:flex;gap:16px;align-items:flex-end;margin-bottom:12px}.sum span{font-size:14px;color:var(--m)}
+.row{display:flex;gap:8px;margin:9px 0}
+.row .dl{width:24px;font-weight:800;line-height:40px;text-align:center;flex:none}.row.today .dl{color:var(--ad)}
+.slots{display:flex;flex-wrap:wrap;gap:6px}
+.s{width:40px;height:40px;border-radius:50%;border:2px dashed #c4c4cb;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:var(--m);line-height:1.1}
+.s{position:relative}.s .bub{position:absolute;top:-8px;right:-8px;width:20px;height:20px;line-height:0}.s .bub svg{width:20px;height:20px}
+.s small{font-size:9px;font-weight:600}
+.s.on{border:3px solid currentColor;background:#fff}.s.cry{border:2px solid var(--wl);background:#fff7ef;font-size:20px}
+.s.off{border:none;background:repeating-linear-gradient(-45deg,#eee 0 5px,#e0e0e5 5px 9px)}.s.lunch{border-color:#d9b36a}
+.leg{display:flex;flex-wrap:wrap;gap:8px 14px;border-top:1px solid var(--line);margin-top:12px;padding-top:12px;font-size:13px;color:var(--m)}
+.leg span{display:inline-flex;align-items:center;gap:5px}
+.hist{display:flex;justify-content:space-between;padding:9px 0;border-top:1px solid var(--line);font-size:15px}
+.set{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.set:first-of-type{border-top:none}
+.set>div{flex:1}.set small{display:block;color:var(--m);font-size:13px}
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:520px;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:6}
+nav button{flex:1;min-height:60px;background:none;border-radius:0;font-size:12px;color:var(--m);display:flex;flex-direction:column;align-items:center;justify-content:center}
+nav button[aria-current=page]{color:var(--ad)}nav i{font-style:normal;font-size:20px}
+.labs{display:flex;gap:8px}.labs button{flex:1;padding:0}.labs button[aria-pressed=true]{background:var(--ad);color:#fff}
+ol{padding-left:22px;font-size:15px}ol li{margin:7px 0}
+.codebox{font-size:26px;font-weight:900;letter-spacing:4px;text-align:center;background:#fffbea;color:#7a5600;border-radius:12px;padding:10px;margin:10px 0}
+dialog{border:none;border-radius:18px;padding:20px;width:calc(100% - 32px);max-width:460px;margin:auto}dialog::backdrop{background:#0007}
+</style>
+</head>
+<body>
+
+<section id="kakao" class="wrap hidden">
+  <span class="stamp">참 잘했어요!</span>
+  <h1>기본 브라우저로 열어 주세요</h1>
+  <div class="card">
+    <p class="note">카카오톡 안에서는 알림과 바로가기를 쓸 수 없어요. 아래 버튼을 누르면 사파리나 크롬으로 열려요.</p>
+    <div class="codebox hidden" data-code></div>
+    <button class="p full" id="btnExternal" style="margin-top:12px">기본 브라우저로 열기</button>
+  </div>
+</section>
+
+<section id="iosFirst" class="wrap hidden">
+  <span class="stamp">참 잘했어요!</span>
+  <h1>먼저 홈 화면에 추가해 주세요</h1>
+  <div class="card">
+    <p class="note">아이폰은 홈 화면에 추가한 앱에서만 알림이 와요. 추가한 아이콘으로 열어서 연결 코드를 넣어 주세요.</p>
+    <ol style="margin-top:8px"><li>사파리의 <b>공유 버튼</b>(네모와 위쪽 화살표)을 눌러요.</li><li><b>홈 화면에 추가</b>를 누르고 <b>추가</b>를 눌러요.</li><li>홈 화면의 <b>우리 아이 소식</b>을 열어요.</li></ol>
+    <div class="codebox hidden" data-code></div>
+    <button class="full" id="btnCopyCode">연결 코드 복사</button>
+    <button class="full" id="btnSkipIos" style="margin-top:8px;background:none;color:var(--m)">알림 없이 여기서 볼게요</button>
+  </div>
+</section>
+
+<section id="link" class="wrap hidden">
+  <span class="stamp">참 잘했어요!</span>
+  <h1>우리 아이 연결하기</h1>
+  <form class="card" id="linkForm">
+    <label class="f" for="code" style="margin-top:0">선생님께 받은 연결 코드 8자리</label>
+    <input id="code" type="text" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <span class="f" id="labT" style="display:block;font-size:14px;font-weight:700;margin:14px 0 6px">아이와의 관계</span>
+    <div class="labs" id="labs" role="group" aria-labelledby="labT"><button type="button" aria-pressed="true">엄마</button><button type="button" aria-pressed="false">아빠</button><button type="button" aria-pressed="false">보호자</button></div>
+    <button class="p full" id="btnLink" style="margin-top:16px">연결하기</button>
+    <p class="msg" id="linkMsg" role="status"></p>
+  </form>
+  <button id="btnBack" class="hidden">돌아가기</button>
+</section>
+
+<div id="app" class="hidden">
+  <header><span class="stamp">참 잘했어요!</span><b id="hdr">우리 아이 소식</b></header>
+  <main>
+    <div class="kids" id="kids" role="group" aria-label="자녀 선택"></div>
+    <div class="card hidden" id="pending"><div class="ban"><span class="e">🙌</span><div><b>선생님 승인을 기다리고 있어요</b>승인되면 이 화면이 바로 바뀌어요.</div></div><button class="full" id="btnCancelPend" style="margin-top:12px">연결 취소</button></div>
+    <div id="views">
+      <div id="vFeed"><div class="card hidden" id="pushBan" style="margin-bottom:14px"><div class="ban"><span class="e">🔔</span><div><b>소식을 알림으로 받을까요?</b>이 페이지를 닫아 두어도 알려 드려요.</div><button class="p" id="btnPushBan">알림 켜기</button></div><p class="msg" id="pushBanMsg" role="status" style="min-height:0;margin:0"></p></div>
+        <div class="card"><h2>소식</h2><div id="feed"></div></div></div>
+      <div id="vBoard" class="hidden"><div class="card" id="board"></div><div class="card hidden" id="histCard" style="margin-top:14px"><h2>지난 달성률</h2><div id="hist"></div></div></div>
+    </div>
+    <div id="vSet" class="hidden"><div class="card">
+      <div class="set"><div><b>알림</b><small id="pushState"></small></div><button id="btnPush">켜기</button></div>
+      <p class="msg" id="pushMsg" role="status" style="min-height:0;margin:0"></p>
+      <div class="set" id="setHome"><div><b>홈 화면 바로가기</b><small>아이콘을 눌러 앱처럼 바로 열어요</small></div><button id="btnHome">추가</button></div>
+      <div id="unlinks"></div>
+    </div></div>
+  </main>
+  <nav id="nav"><button data-v="vFeed" aria-current="page"><i>📣</i>소식</button><button data-v="vBoard"><i>⭐</i>도장판</button><button data-v="vSet"><i>⚙️</i>설정</button></nav>
+</div>
+
+<dialog id="homeDlg"><h2>홈 화면에 추가하기</h2><ol id="homeSteps"></ol><button class="p full" id="homeClose" style="margin-top:12px">확인</button></dialog>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, orderBy, limit, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+// 교사 로그인과 섞이지 않도록 이름을 따로 둬요 (같은 브라우저에서 교사 페이지를 써도 서로 영향이 없어요)
+const app = initializeApp({ apiKey: "AIzaSyC0rbFrct_9AgaVffxxcqitqJCJufRS9_Q", authDomain: "hani-praise.firebaseapp.com", projectId: "hani-praise" }, "parent");
+const auth = getAuth(app), db = getFirestore(app);
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+const DAY = ["월", "화", "수", "목", "금"];
+const hex = c => "#" + (c & 0xFFFFFF).toString(16).padStart(6, "0");
+const ICON = {
+  thumb: '<rect x="2" y="10" width="4.5" height="11" rx="1"/><path d="M8.5 21V10.5L12.6 3.2c.3-.5.8-.7 1.3-.6 1.2.3 1.9 1.5 1.6 2.7L14.6 9H20a2 2 0 0 1 2 2.3l-1.3 7.5A2.6 2.6 0 0 1 18.1 21H8.5z"/>',
+  heart: '<path d="M12 21.2C11.6 21 3.4 16.2 2.2 10.3 1.4 6.4 4 3.4 7.2 3.4c2 0 3.6 1 4.8 2.7 1.2-1.7 2.8-2.7 4.8-2.7 3.2 0 5.8 3 5 6.9C20.6 16.2 12.4 21 12 21.2z"/>',
+  star: '<path d="M12 2.3l2.9 6.1 6.7.8-4.9 4.6 1.3 6.6L12 17.1l-6 3.3 1.3-6.6-4.9-4.6 6.7-.8z"/>',
+  flower: '<circle cx="12" cy="6" r="4.6"/><circle cx="17.7" cy="10.1" r="4.6"/><circle cx="15.5" cy="16.9" r="4.6"/><circle cx="8.5" cy="16.9" r="4.6"/><circle cx="6.3" cy="10.1" r="4.6"/><circle cx="12" cy="12" r="3" fill="#fff"/>',
+  check: '<path d="M4.5 12.5l5 5L19.5 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  smile: '<circle cx="12" cy="12" r="10"/><circle cx="8.6" cy="9.8" r="1.5" fill="#fff"/><circle cx="15.4" cy="9.8" r="1.5" fill="#fff"/><path d="M7.5 13.5a5 5 0 0 0 9 0" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/>',
+};
+const BUB = '<span class="bub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-7l-5.5 4.5V17H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z" fill="#2f6fed" stroke="#fff" stroke-width="1.6"/><path d="M7 8.3h10M7 11.8h6" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/></svg></span>';
+const icon = (k, n) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ICON[k] || ICON.thumb}</svg>`;
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+function monday() { const d = new Date(); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return ymd(d); }
+function slotDate(week, d) { const x = new Date(week + "T00:00:00"); x.setDate(x.getDate() + d); return x; }
+
+const ua = navigator.userAgent;
+const isKakao = /KAKAOTALK/i.test(ua);
+const isIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const cleanCode = s => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+const urlCode = cleanCode(new URLSearchParams(location.search).get("code"));
+
+let uid = null, links = store.get("gj_parent_links", []), cur = 0, view = "vFeed", label = "엄마", vapid = null, sub = null;
+const st = {};      // key -> {status, push, stu, looks, notes, subs}
+const key = l => l.cid + "/" + l.sid;
+const pref = l => doc(db, "classes", l.cid, "parents", uid + "_" + l.sid);
+
+function show(sec) { ["kakao", "iosFirst", "link", "app"].forEach(s => $(s).classList.toggle("hidden", s !== sec)); }
+function say(id, t, ok) { $(id).textContent = t; $(id).className = "msg" + (ok ? " ok" : ""); }
+if (urlCode) { document.querySelectorAll("[data-code]").forEach(e => { e.textContent = urlCode; e.classList.remove("hidden"); }); $("code").value = urlCode; }
+else $("btnCopyCode").classList.add("hidden");
+
+function route() {
+  if (links.length) { show("app"); render(); return; }
+  if (isKakao) show("kakao");
+  else if (isIOS && !standalone && !store.get("gj_parent_skip", false)) show("iosFirst");
+  else openLink();
+}
+function openLink() { show("link"); $("btnBack").classList.toggle("hidden", !links.length); say("linkMsg", ""); }
+$("btnExternal").onclick = () => { location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(location.href); };
+$("btnCopyCode").onclick = async () => { try { await navigator.clipboard.writeText(urlCode); $("btnCopyCode").textContent = "복사했어요"; } catch (e) { $("btnCopyCode").textContent = "위 코드를 적어 두세요"; } };
+$("btnSkipIos").onclick = () => { store.set("gj_parent_skip", true); openLink(); };
+$("btnBack").onclick = route;
+$("labs").onclick = e => { const b = e.target.closest("button"); if (!b) return; label = b.textContent; [...$("labs").children].forEach(x => x.setAttribute("aria-pressed", x === b)); };
+
+// ───── 연결 ─────
+route();
+onAuthStateChanged(auth, async user => {
+  if (!user) { try { await signInAnonymously(auth); } catch (e) { say("linkMsg", "인터넷 연결을 확인하고 다시 열어 주세요"); } return; }
+  uid = user.uid;
+  links.forEach(watch);
+  getDoc(doc(db, "config", "webpush")).then(s => { vapid = s.data()?.publicKey || null; return syncPush(); }).catch(() => {}).finally(renderPush);
+});
+$("linkForm").onsubmit = async e => {
+  e.preventDefault();
+  const code = cleanCode($("code").value);
+  if (code.length !== 8) return say("linkMsg", "연결 코드 8자리를 넣어 주세요");
+  if (!uid) return say("linkMsg", "준비 중이에요. 잠시 뒤 다시 눌러 주세요");
+  $("btnLink").disabled = true; say("linkMsg", "연결하는 중이에요", true);
+  try {
+    const jc = (await getDoc(doc(db, "joinCodes", code))).data();
+    if (!jc || jc.type !== "parent") return say("linkMsg", "코드가 맞지 않아요. 다시 확인해 주세요");
+    if ((jc.expiresAt || 0) < Date.now()) return say("linkMsg", "사용 기간이 지난 코드예요. 선생님께 새 코드를 받아 주세요");
+    const l = { cid: jc.classId, sid: jc.studentId };
+    const i = links.findIndex(x => key(x) === key(l));
+    if (i >= 0) { cur = i; $("code").value = ""; return route(); }
+    if (!(await getDoc(pref(l))).exists())
+      await setDoc(pref(l), { uid, studentId: l.sid, code, label, status: "pending", push: false, createdAt: Date.now() });
+    links.push(l); store.set("gj_parent_links", links); cur = links.length - 1;
+    $("code").value = ""; history.replaceState(null, "", location.pathname);
+    watch(l); view = "vFeed"; route();
+  } catch (err) { say("linkMsg", "연결하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요"); }
+  finally { $("btnLink").disabled = false; }
+};
+
+function watch(l) {
+  const k = key(l); if (st[k]) return;
+  const s = st[k] = { status: null, subs: [] };
+  s.unP = onSnapshot(pref(l), snap => {
+    const d = snap.data();
+    if (!d) { if (!snap.metadata?.fromCache) forget(l, true); return; }
+    s.push = !!d.push; s.label = d.label;
+    if (d.status === "ok" && s.status !== "ok") openChild(l, s);
+    if (d.status !== "ok") { s.subs.forEach(u => u()); s.subs = []; s.stu = null; s.notes = null; }
+    s.status = d.status; render();
+  }, () => { s.err = true; render(); });
+}
+function openChild(l, s) {
+  const base = ["classes", l.cid], fail = () => { s.err = true; render(); };
+  s.subs = [
+    onSnapshot(doc(db, ...base, "students", l.sid), x => { s.err = false; s.stu = x.data() || {}; render(); }, fail),
+    onSnapshot(query(collection(db, ...base, "students", l.sid, "notes"), orderBy("at", "desc"), limit(60)), x => { s.notes = x.docs.map(n => ({ id: n.id, ...n.data() })); render(); }, fail),
+    onSnapshot(doc(db, ...base, "public", "info"), x => { s.info = x.data() || {}; render(); }, () => {}),
+  ];
+}
+function forget(l, byTeacher) {
+  const k = key(l), s = st[k]; if (s) { s.unP && s.unP(); s.subs.forEach(u => u()); delete st[k]; }
+  links = links.filter(x => key(x) !== k); store.set("gj_parent_links", links); cur = 0;
+  route(); if (byTeacher && !links.length) say("linkMsg", "선생님이 연결을 끊었어요. 새 코드를 받아 주세요");
+}
+
+// ───── 화면 ─────
+function newsOf(s) {
+  const map = {}; const t = s.stu || {};
+  if (t.week) Object.entries(t.memo || {}).forEach(([k, v]) => { const [d, i] = k.split("_"); map[t.week + "_" + k] = { week: t.week, d: +d, i: i === "L" ? "L" : +i, t: v.t, x: v.x, by: v.by, at: v.at || 0 }; });
+  (s.notes || []).forEach(n => { map[n.id] = n; });
+  return Object.values(map).sort((a, b) => b.at - a.at);
+}
+const look = (s, code) => (s.info?.looks || []).find(x => x.code === code) || { color: 0xFF5A4E, icon: "thumb", name: "선생님" };
+const slotName = i => i === "L" ? "급식" : `${i + 1}교시`;
+function render() {
+  if ($("app").classList.contains("hidden")) return;
+  const l = links[cur]; if (!l) return; const s = st[key(l)] || {};
+  $("kids").innerHTML = links.map((x, i) => `<button data-k="${i}" aria-pressed="${i === cur}">${esc(st[key(x)]?.stu?.name || (st[key(x)]?.status === "pending" ? "승인 대기" : "우리 아이"))}</button>`).join("") + `<button class="add" data-k="add">＋ 자녀 추가</button>`;
+  const ok = s.status === "ok", set = view === "vSet";
+  $("pending").classList.toggle("hidden", s.status !== "pending" || set);
+  $("views").classList.toggle("hidden", !ok && !s.err || set);
+  ["vFeed", "vBoard", "vSet"].forEach(v => $(v).classList.toggle("hidden", v !== view));
+  [...$("nav").children].forEach(b => b.dataset.v === view ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+  $("hdr").textContent = s.stu?.name ? `${s.stu.name} 소식` : "우리 아이 소식";
+  if (s.err) $("feed").innerHTML = `<p class="note">소식을 불러오지 못했어요. 인터넷을 확인하고 페이지를 다시 열어 주세요.</p>`;
+  else if (ok) { renderFeed(l, s); if (s.stu) renderBoard(s); }
+  $("unlinks").innerHTML = links.map((x, i) => `<div class="set"><div><b>${esc(st[key(x)]?.stu?.name || "우리 아이")}</b><small>${esc(st[key(x)]?.info?.name || "")}</small></div><button data-un="${i}">연결 끊기</button></div>`).join("");
+  renderPush();
+}
+function renderFeed(l, s) {
+  if (!s.stu || !s.notes) { $("feed").innerHTML = `<p class="note">불러오는 중이에요</p>`; return; }
+  const list = newsOf(s), k = key(l);
+  s.seen ??= store.get("gj_seen_" + k, 0);
+  let last = "", today = ymd(new Date());
+  $("feed").innerHTML = list.length ? list.map(n => {
+    const dt = slotDate(n.week, n.d), ds = ymd(dt), who = n.byName || look(s, n.by).name, warn = n.t === "warn";
+    const head = ds !== last ? `<div class="day">${ds === today ? "오늘" : `${dt.getMonth() + 1}월 ${dt.getDate()}일 ${DAY[n.d]}요일`}</div>` : ""; last = ds;
+    return `${head}<div class="item ${warn ? "warn" : ""}"><span class="ic" aria-hidden="true">${warn ? "😢" : "👍"}</span><div><div class="h"><b>${warn ? "주의" : "칭찬"}</b> · ${slotName(n.i)} · ${esc(who)}${n.at > s.seen ? '<span class="new">새 소식</span>' : ""}</div><div class="x">${esc(n.x || (warn ? "주의가 필요했어요." : "칭찬 도장을 받았어요."))}</div></div></div>`;
+  }).join("") : `<p class="note">아직 도착한 소식이 없어요. 선생님이 소식을 남기면 여기에 보여요.</p>`;
+  if (list.length && document.visibilityState === "visible" && view === "vFeed") store.set("gj_seen_" + k, list[0].at);
+}
+function renderBoard(s) {
+  const t = s.stu, mon = monday(), same = t.week === mon;
+  const per = Array.isArray(t.periods) && t.periods.length === 5 ? t.periods : [6, 7, 6, 7, 6], lea = Array.isArray(t.leave) && t.leave.length === 5 ? t.leave : [0, 0, 0, 0, 0];
+  const lv = d => lea[d] >= 2 && lea[d] <= per[d] ? lea[d] : 0, memo = same ? t.memo || {} : {}, today = (new Date().getDay() + 6) % 7;
+  let got = 0, tot = 0;
+  const cell = (d, i, m, empty) => {
+    const n = memo[d + "_" + i], nm = `${DAY[d]}요일 ${slotName(i)}`, b = n?.x ? BUB : "", bl = n?.x ? ", 메모 있음" : "";
+    if (m && m !== "0") { const k = look(s, m); return `<span class="s on" style="color:${hex(k.color)}" role="img" aria-label="${nm} 칭찬, ${esc(k.name)}${bl}">${icon(k.icon, 20)}${b}</span>`; }
+    if (n?.t === "warn") return `<span class="s cry" role="img" aria-label="${nm} 주의${bl}">😢${b}</span>`;
+    if (n?.t === "good") return empty.replace(/<\/span>$/, BUB + "</span>");
+    return empty;
+  };
+  const rows = [0, 1, 2, 3, 4].map(d => {
+    const bits = same ? (t.days || [])[d] || "" : "";
+    const c = Array.from({ length: per[d] }, (_, i) => {
+      if (lv(d) && i + 1 >= lv(d)) return `<span class="s off">${i + 1}<small>조퇴</small></span>`;
+      tot++; if (bits[i] && bits[i] !== "0") got++;
+      return cell(d, i, bits[i], `<span class="s">${i + 1}<small>교시</small></span>`);
+    });
+    if (t.lunch) c.splice(Math.min(4, c.length), 0, cell(d, "L", same && (t.lunchWeek || mon) === mon ? (t.lunchDays || [])[d] : "0", `<span class="s lunch">🍚<small>급식</small></span>`));
+    return `<div class="row ${d === today ? "today" : ""}"><span class="dl">${DAY[d]}</span><div class="slots">${c.join("")}</div></div>`;
+  }).join("");
+  const warns = Object.values(memo).filter(n => n.t === "warn").length;
+  $("board").innerHTML = `<h2>이번 주 도장판</h2><div class="sum"><b class="pct">${tot ? Math.round(got * 100 / tot) : 0}%</b><span>칭찬 도장 ${got}개 · 주의 ${warns}번</span></div>${rows}
+    <div class="leg">${(s.info?.looks || []).map(k => `<span style="color:${hex(k.color)}">${icon(k.icon, 16)}</span><span style="margin-left:-10px">${esc(k.name)} 칭찬</span>`).join("")}<span>😢 주의</span><span style="gap:4px"><span style="width:18px;height:18px">${BUB.replace('class="bub"','').replace('<svg','<svg width="18" height="18"')}</span>메모 있음</span></div>`;
+  const h = [...(t.hist || [])].filter(x => x.w !== mon).sort((a, b) => a.w < b.w ? 1 : -1).slice(0, 8);
+  $("histCard").classList.toggle("hidden", !h.length);
+  $("hist").innerHTML = h.map(x => { const p = x.w.split("-"); return `<div class="hist"><span>${+p[1]}월 ${+p[2]}일 주</span><b>${x.p}%</b></div>`; }).join("");
+}
+$("kids").onclick = e => { const b = e.target.closest("[data-k]"); if (!b) return; if (b.dataset.k === "add") return openLink(); cur = +b.dataset.k; render(); };
+$("nav").onclick = e => { const b = e.target.closest("[data-v]"); if (!b) return; view = b.dataset.v; render(); scrollTo(0, 0); };
+async function unlink(l) { try { await deleteDoc(pref(l)); } catch (e) {} forget(l); }
+$("unlinks").onclick = e => { const b = e.target.closest("[data-un]"); if (b && confirm("연결을 끊을까요? 다시 보려면 선생님께 새 코드를 받아야 해요.")) unlink(links[+b.dataset.un]); };
+$("btnCancelPend").onclick = () => unlink(links[cur]);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") render(); });
+
+// ───── 알림 ─────
+const canPush = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const swReady = "serviceWorker" in navigator ? navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready).catch(() => null) : Promise.resolve(null);
+const okLinks = () => links.filter(l => st[key(l)]?.status === "ok");
+const pushOn = () => canPush && Notification.permission === "granted" && store.get("gj_push", false);
+const b64 = s => Uint8Array.from(atob((s + "===".slice((s.length + 3) % 4)).replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+async function subscribe() {
+  const reg = await swReady; if (!reg || !vapid) throw new Error("not ready");
+  sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(vapid) });
+  return reg;
+}
+async function savePush(on) { const v = on ? { push: true, sub: JSON.parse(JSON.stringify(sub)) } : { push: false }; await Promise.all(okLinks().map(l => updateDoc(pref(l), v))); }
+/** 켜 둔 알림의 주소가 바뀌었거나 자녀를 새로 연결했을 때 다시 맞춰요 */
+async function syncPush() { if (pushOn() && vapid) { await subscribe(); } }
+function renderPush() {
+  const on = pushOn();
+  if (on && sub) okLinks().forEach(l => { const s = st[key(l)]; if (!s.push && !s.fixing) { s.fixing = true; updateDoc(pref(l), { push: true, sub: JSON.parse(JSON.stringify(sub)) }).catch(() => {}); } });
+  const why = isIOS && !standalone ? "홈 화면에 추가한 아이콘으로 열면 켤 수 있어요" : !canPush ? "이 브라우저는 알림을 지원하지 않아요. 크롬이나 삼성 인터넷으로 열어 주세요"
+    : Notification.permission === "denied" ? "휴대폰 설정에서 이 페이지의 알림을 허용해 주세요" : !vapid ? "선생님이 알림을 준비하고 있어요" : "";
+  $("pushState").textContent = on ? "켜져 있어요. 소식이 있는 날 알려 드려요" : why || "꺼져 있어요";
+  $("btnPush").textContent = on ? "끄기" : "켜기"; $("btnPush").disabled = !on && !!why;
+  $("pushBan").classList.toggle("hidden", on || !!why || !okLinks().length || store.get("gj_push_off", false));
+  $("setHome").classList.toggle("hidden", standalone);
+}
+async function turnOn(msg) {
+  try {
+    // 권한 창은 버튼을 누른 직후에 바로 띄워야 아이폰에서 동작해요
+    if (await Notification.requestPermission() !== "granted") { say(msg, "알림이 허용되지 않았어요. 휴대폰 설정에서 바꿀 수 있어요"); return renderPush(); }
+    const reg = await subscribe(); await savePush(true);
+    store.set("gj_push", true); store.set("gj_push_off", false);
+    reg.showNotification("알림을 켰어요", { body: "앞으로 소식이 있으면 이렇게 알려 드릴게요", icon: "icon-192.png", tag: "goodjob-news", lang: "ko" });
+    say(msg, "");
+  } catch (e) { say(msg, "알림을 켜지 못했어요. 잠시 뒤 다시 눌러 주세요"); }
+  renderPush();
+}
+$("btnPushBan").onclick = () => turnOn("pushBanMsg");
+$("btnPush").onclick = async () => {
+  if (!pushOn()) return turnOn("pushMsg");
+  try { await savePush(false); store.set("gj_push", false); store.set("gj_push_off", true); sub && await sub.unsubscribe(); sub = null; say("pushMsg", ""); }
+  catch (e) { say("pushMsg", "알림을 끄지 못했어요. 잠시 뒤 다시 눌러 주세요"); }
+  renderPush();
+};
+
+// ───── 바로가기 ─────
+let prompt_ = null;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); prompt_ = e; });
+$("btnHome").onclick = async () => {
+  if (prompt_) { prompt_.prompt(); await prompt_.userChoice.catch(() => {}); prompt_ = null; return; }
+  $("homeSteps").innerHTML = isIOS ? "<li>사파리의 <b>공유 버튼</b>을 눌러요.</li><li><b>홈 화면에 추가</b>를 눌러요.</li><li>새 아이콘으로 열면 연결 코드를 한 번 더 넣어야 해요.</li>" : "<li>브라우저의 <b>메뉴 버튼</b>을 눌러요.</li><li><b>홈 화면에 추가</b>나 <b>앱 설치</b>를 눌러요.</li>";
+  $("homeDlg").showModal();
+};
+$("homeClose").onclick = () => $("homeDlg").close();
+</script>
+</body>
+</html>
