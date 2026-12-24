@@ -333,38 +333,51 @@ const swReady = "serviceWorker" in navigator ? navigator.serviceWorker.register(
 const okLinks = () => links.filter(l => st[key(l)]?.status === "ok");
 const pushOn = () => canPush && Notification.permission === "granted" && store.get("gj_push", false);
 const b64 = s => Uint8Array.from(atob((s + "===".slice((s.length + 3) % 4)).replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+const within = (pr, ms, name) => Promise.race([pr, new Promise((_, no) => setTimeout(() => no(Object.assign(new Error(name), { name })), ms))]);
+let busy = false;
 async function subscribe() {
-  const reg = await swReady; if (!reg || !vapid) throw new Error("not ready");
-  sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(vapid) });
+  const reg = await within(swReady, 10000, "SW_TIMEOUT"); if (!reg) throw Object.assign(new Error(), { name: "SW_NONE" });
+  if (!vapid) throw Object.assign(new Error(), { name: "NO_KEY" });
+  sub = await reg.pushManager.getSubscription() || await within(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(vapid) }), 20000, "SUB_TIMEOUT");
   return reg;
 }
-async function savePush(on) { const v = on ? { push: true, sub: JSON.parse(JSON.stringify(sub)) } : { push: false }; await Promise.all(okLinks().map(l => updateDoc(pref(l), v))); }
+async function savePush(on) {
+  const list = okLinks(); if (on && !list.length) throw Object.assign(new Error(), { name: "NOT_LINKED" });
+  const v = on ? { push: true, sub: JSON.parse(JSON.stringify(sub)) } : { push: false };
+  await within(Promise.all(list.map(l => updateDoc(pref(l), v))), 15000, "SAVE_TIMEOUT");
+}
 /** 켜 둔 알림의 주소가 바뀌었거나 자녀를 새로 연결했을 때 다시 맞춰요 */
 async function syncPush() { if (pushOn() && vapid) { await subscribe(); } }
+/** 서버에 저장된 것까지 확인돼야 켜진 것으로 봐요 */
+const savedOn = () => pushOn() && okLinks().length > 0 && okLinks().every(l => st[key(l)].push);
 function renderPush() {
-  const on = pushOn();
-  if (on && sub) okLinks().forEach(l => { const s = st[key(l)]; if (!s.push && !s.fixing) { s.fixing = true; updateDoc(pref(l), { push: true, sub: JSON.parse(JSON.stringify(sub)) }).catch(() => {}); } });
+  const on = savedOn();
+  if (pushOn() && sub && !busy) okLinks().forEach(l => { const s = st[key(l)]; if (!s.push && !s.fixing) { s.fixing = true; updateDoc(pref(l), { push: true, sub: JSON.parse(JSON.stringify(sub)) }).catch(() => {}); } });
   const why = isIOS && !standalone ? "홈 화면에 추가한 아이콘으로 열면 켤 수 있어요" : !canPush ? "이 브라우저는 알림을 지원하지 않아요. 크롬이나 삼성 인터넷으로 열어 주세요"
-    : Notification.permission === "denied" ? "이 브라우저에서 알림이 차단되어 있어요. '켜기'를 누르면 푸는 방법이 나와요" : !vapid ? "선생님이 알림을 준비하고 있어요" : "";
-  $("pushState").textContent = on ? "켜져 있어요. 소식이 있는 날 알려 드려요" : why || "꺼져 있어요";
-  $("btnPush").textContent = on ? "끄기" : "켜기"; $("btnPush").disabled = false;
+    : Notification.permission === "denied" ? "이 브라우저에서 알림이 차단되어 있어요. '켜기'를 누르면 푸는 방법이 나와요" : !vapid ? "알림을 준비하고 있어요" : "";
+  $("pushState").textContent = busy ? "켜는 중이에요. 잠시 기다려 주세요" : on ? "켜져 있어요. 소식이 있는 날 알려 드려요" : why || "꺼져 있어요. '켜기'를 눌러 주세요";
+  $("btnPush").textContent = on ? "끄기" : "켜기"; $("btnPush").disabled = busy;
   $("pushBan").classList.toggle("hidden", on || !!why || !okLinks().length || store.get("gj_push_off", false));
   $("setHome").classList.toggle("hidden", standalone);
 }
 async function turnOn(msg) {
+  if (busy) return; busy = true; say(msg, "");
+  let step = "권한";
   try {
     // 권한 창은 버튼을 누른 직후에 바로 띄워야 아이폰에서 동작해요
-    if (await Notification.requestPermission() !== "granted") { say(msg, "알림이 허용되지 않았어요. 휴대폰 설정에서 바꿀 수 있어요"); return renderPush(); }
-    const reg = await subscribe(); await savePush(true);
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") { if (perm === "denied") $("denyDlg").showModal(); else say(msg, "알림 허용 창에서 '허용'을 눌러 주세요"); return; }
+    renderPush();
+    step = "등록"; const reg = await subscribe();
+    step = "저장"; await savePush(true);
     store.set("gj_push", true); store.set("gj_push_off", false);
-    reg.showNotification("알림을 켰어요", { body: "앞으로 소식이 있으면 이렇게 알려 드릴게요", icon: "icon-192.png", tag: "goodjob-news", lang: "ko" });
-    say(msg, "");
-  } catch (e) { say(msg, "알림을 켜지 못했어요. 잠시 뒤 다시 눌러 주세요"); }
-  renderPush();
+    reg.showNotification("알림을 켰어요", { body: "앞으로 소식이 있으면 이렇게 알려 드릴게요", icon: "icon-192.png", tag: "goodjob-news", lang: "ko" }).catch?.(() => {});
+  } catch (e) { say(msg, `알림을 켜지 못했어요. 다시 눌러도 안 되면 이 글자를 선생님께 알려 주세요: ${step}-${e.code || e.name || "?"}`); }
+  finally { busy = false; renderPush(); }
 }
 $("btnPushBan").onclick = () => turnOn("pushBanMsg");
 $("btnPush").onclick = async () => {
-  if (!pushOn()) {
+  if (!savedOn()) {
     if (isIOS && !standalone) return $("btnHome").onclick();
     if (!canPush) return say("pushMsg", "크롬으로 열면 알림을 켤 수 있어요");
     if (Notification.permission === "denied") return $("denyDlg").showModal();

@@ -11,7 +11,7 @@ self.addEventListener("fetch", e => {
     e.respondWith(caches.match(e.request).then(c => c || fetch(e.request).then(r => keep(e.request, r))));
   else if (u.origin === self.location.origin && u.href.startsWith(self.registration.scope)) {
     const id = u.origin + u.pathname; // 연결 코드가 붙은 주소는 코드 없이 보관
-    e.respondWith(fetch(e.request).then(r => keep(id, r)).catch(async err => { const c = await caches.match(id); if (c) return c; throw err; }));
+    e.respondWith(fetch(id, { cache: "no-cache" }).then(r => keep(id, r)).catch(async err => { const c = await caches.match(id); if (c) return c; throw err; }));
   }
 });
 self.addEventListener("push", e => {
