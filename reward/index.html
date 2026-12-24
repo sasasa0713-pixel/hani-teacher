@@ -167,6 +167,8 @@ html.saver.idle #saverBar{opacity:0;pointer-events:none}
 #saverTap{position:fixed;inset:0;z-index:80;display:none;align-items:flex-end;justify-content:center;padding-bottom:12vh;cursor:pointer}
 #saverTap.on{display:flex}
 #saverTap span{background:#fff;border-radius:40px;padding:14px 26px;font-weight:800;font-size:clamp(16px,1.8vw,22px);box-shadow:0 8px 24px #0002;color:var(--a2);animation:bob 3s ease-in-out infinite}
+.fbub{position:absolute;top:-7px;left:-7px;width:20px;height:20px;line-height:0}.fbub svg{width:20px;height:20px}
+.fbbox{background:#e8f7ee;border-left:4px solid #15944a;border-radius:10px;padding:10px 12px;margin:0 0 10px;font-size:15px;line-height:1.5;color:#111;white-space:pre-wrap;overflow-wrap:anywhere}.fbbox b{display:block;font-size:12.5px;color:#0f7a3b;margin-bottom:2px}
 </style>
 </head>
 <body>
@@ -258,6 +260,7 @@ html.saver.idle #saverBar{opacity:0;pointer-events:none}
   <div class="msheet" id="mSheet">
     <div style="width:38px;height:4px;background:#ddd;border-radius:3px;margin:0 auto 12px"></div>
     <h2 id="mTitle">교시 메모</h2>
+  <div id="mFb"></div>
     <div class="mseg" id="mSeg"><button class="on good" data-type="good">👍 칭찬</button><button data-type="warn">😢 주의</button></div>
     <p style="font-weight:700;color:#555;font-size:13px;margin:4px 0">빠른 문구 (눌러서 넣기)</p>
     <div class="mchips" id="mChips"></div>
@@ -285,7 +288,7 @@ html.saver.idle #saverBar{opacity:0;pointer-events:none}
 const firebaseConfig = { apiKey:"AIzaSyC0rbFrct_9AgaVffxxcqitqJCJufRS9_Q", authDomain:"hani-praise.firebaseapp.com", projectId:"hani-praise" };
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, doc, getDoc, getDocs, collection, updateDoc, query, where, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, doc, getDoc, getDocs, collection, updateDoc, deleteDoc, query, where, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app);
 const $=id=>document.getElementById(id);
@@ -303,6 +306,25 @@ function iconSvg(key,size=22){const p={
   smile:'<circle cx="12" cy="12" r="10"/><circle cx="8.6" cy="9.8" r="1.5" fill="#000" opacity=".7"/><circle cx="15.4" cy="9.8" r="1.5" fill="#000" opacity=".7"/><path d="M7.5 13.5a5 5 0 0 0 9 0" fill="none" stroke="#000" stroke-opacity=".7" stroke-width="1.9" stroke-linecap="round"/>',
 }[key]||'';return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor">${p}</svg>`;}
 // 문구가 있는 칸: 도장 오른쪽 위에 말풍선
+// 학부모 피드백: 초록 말풍선 (파란 말풍선의 반대쪽, 왼쪽 위)
+const FBUB = '<span class="fbub" title="학부모 피드백"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-2v4.5L11.500 17H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z" fill="#15944a" stroke="#fff" stroke-width="1.6"/><path d="M7 8.3h10M7 11.8h6" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/></svg></span>';
+let feedback = [];
+const fbOf = (sid, d, i) => feedback.filter(f => f.studentId === sid && f.key === `${mondayStr()}_${d}_${i}`);
+function paintFb(grid, sid) {
+  const pre = mondayStr() + "_";
+  new Set(feedback.filter(f => f.studentId === sid && String(f.key).startsWith(pre)).map(f => f.key.slice(pre.length))).forEach(k => {
+    const [d, i] = k.split("_"); const el = $(grid).querySelector(`[data-d="${+d}"][data-i="${i === "L" ? "L" : +i}"]`);
+    if (el) el.insertAdjacentHTML("beforeend", FBUB);
+  });
+}
+function showFb(sid, d, i) {
+  const list = fbOf(sid, d, i);
+  $("mFb").innerHTML = list.map(f => `<div class="fbbox"><b>💬 학부모 피드백 · ${esc(f.label)}</b>${esc(f.x)}</div>`).join("");
+  list.filter(f => !f.seen).forEach(f => updateDoc(doc(db, "classes", cid, "feedback", f.id), { seen: true }).catch(() => {}));
+}
+/** 메모를 지우면 거기에 달린 학부모 피드백도 함께 지워요 */
+const askDel = () => { const n = fbOf(mCur.sid, mCur.d, mCur.i).length; return !n || confirm("학부모 피드백도 함께 지워져요. 지울까요?"); };
+const delFb = () => Promise.all(fbOf(mCur.sid, mCur.d, mCur.i).map(f => deleteDoc(doc(db, "classes", cid, "feedback", f.id))));
 const BUB = '<span class="bub" title="메모 있음"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-7l-5.5 4.5V17H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z" fill="#2f6fed" stroke="#fff" stroke-width="1.6"/><path d="M7 8.3h10M7 11.8h6" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/></svg></span>';
 const bub = n => n && n.x ? BUB : "";
 function lookFor(code){const st=Object.values(cls?.staff||{}).find(s=>s.code===code);return st?{color:st.color,icon:st.icon,name:st.name}:{color:STAMP_COLORS[0],icon:'thumb',name:''};}
@@ -406,9 +428,13 @@ function confetti(){const box=$("celebrate"),cols=["#FF5A4E","#FFD24A","#34C759"
 $("btnRefresh").onclick=()=>refresh(true);
 
 // ── 학생 도장 현황판 ──
-$("chips").addEventListener("click",e=>{const b=e.target.closest("[data-sid]");if(b)openStu(b.dataset.sid);});
+$("chips").addEventListener("click",e=>{const b=e.target.closest("[data-sid]");if(b){openStu(b.dataset.sid);loadFb(b.dataset.sid);}});
 $("sbClose").onclick=()=>$("stuDlg").close();
 let stuSid=null;
+/** 학생을 열 때마다 그 학생의 학부모 피드백을 새로 읽어요 */
+async function loadFb(sid){
+  try{const q=await getDocs(query(collection(db,"classes",cid,"feedback"),where("studentId","==",sid)));feedback=feedback.filter(f=>f.studentId!==sid).concat(q.docs.map(d=>({id:d.id,...d.data()})));if(stuSid===sid&&$("stuDlg").open)openStu(sid);}catch(e){}
+}
 function openStu(sid){
   const st=students.find(s=>s.id===sid); if(!st)return; stuSid=sid;
   const w=weekStats(st);
@@ -437,6 +463,7 @@ function openStu(sid){
     const slots=cells.join("");
     return `<div class="dayrow ${d===today?"today":""}"><div class="dl">${["월","화","수","목","금"][d]}</div><div class="slots">${slots}</div></div>`;
   }).join("");
+  paintFb("sbGrid",sid);
   const staff=Object.values(cls?.staff||{}).filter(s=>s.code&&s.code!=="1").sort((a,b)=>a.code<b.code?-1:1);
   $("sbWho").innerHTML=`<span class="whochip" style="color:#1b8a4b">👍 칭찬</span><span class="whochip" style="color:#E8821A">😢 주의</span>`+(staff.length?`<span class="sb-sub" style="margin:0 4px">도장 주인</span>`+staff.map(s=>`<span class="whochip" style="color:${hex(s.color)}">${iconSvg(s.icon,15)}${esc(s.name)}</span>`).join(""):"");
   const ms=Object.entries(memo).map(([k,v])=>{const p=k.split("_");const ii=p[1]==="L"?"L":+p[1];return {d:+p[0],i:ii,...v};}).sort((a,b)=>(a.d-b.d)||((a.i==="L"?99:a.i)-(b.i==="L"?99:b.i)));
@@ -475,7 +502,7 @@ function openMemo(sid,d,i){
   mCur={sid,d,i,type:ex?ex.t:"good",stamp:ex?(ex.t==="good"&&stamped):true};
   $("mTitle").textContent=i==="L"?`${SH[d]}요일 급식`:`${SH[d]}요일 ${i+1}교시`;
   $("mText").value=ex?(ex.x||""):"";
-  mSetType(mCur.type,true);
+  mSetType(mCur.type,true); showFb(sid, d, i);
   $("mDel").style.display=(ex||stamped)?"":"none";
   $("mBg").classList.add("on");$("mSheet").classList.add("on");
 }
@@ -495,11 +522,11 @@ $("mBg").onclick=mClose;
 [...$("mSeg").children].forEach(b=>b.onclick=()=>mSetType(b.dataset.type));
 $("mSw").onclick=()=>mSetStamp(!mCur.stamp);
 $("mSave").onclick=async()=>{try{await saveMemoTx(mCur.sid,mCur.d,mCur.i,mCur.type,$("mText").value.trim(),mCur.stamp,false);mClose();}catch(e){alert(authMsg(e));}};
-$("mDel").onclick=async()=>{try{await saveMemoTx(mCur.sid,mCur.d,mCur.i,mCur.type,"",false,true);mClose();}catch(e){alert(authMsg(e));}};
+$("mDel").onclick=async()=>{ if (!askDel()) return; try { await delFb(); await saveMemoTx(mCur.sid,mCur.d,mCur.i,mCur.type,"",false,true);mClose();}catch(e){alert(authMsg(e));}};
 async function afterMemoSave(sid){
   try{const snap=await getDoc(doc(db,"classes",cid,"students",sid));const k=students.findIndex(s=>s.id===sid);if(k>=0)students[k]={id:sid,...snap.data()};}catch(e){}
   await refresh(true);
-  if($("stuDlg").open)openStu(sid);
+  if($("stuDlg").open){openStu(sid);loadFb(sid);}
 }
 async function saveMemoTx(sid,d,i,type,text,stampOn,del){
   const code=myCode();
