@@ -658,7 +658,7 @@ async function inviteParent(st) {
   const code = [...crypto.getRandomValues(new Uint32Array(8))].map(n => A[n % A.length]).join("");
   await setDoc(doc(db, "joinCodes", code), { classId: cid, type: "parent", studentId: st.id, owner: auth.currentUser.uid, expiresAt: Date.now() + 7 * 86400000 });
   const url = `${PARENT_URL}?code=${code}`;
-  const text = `[참 잘했어요!] 우리 아이 소식 페이지예요.\n${url}\n연결 코드: ${code} (7일 동안 사용)\n코드를 넣으면 선생님 승인 뒤에 볼 수 있어요.`;
+  const text = `[참잘했어요(학부모)] 우리 아이의 학교 소식을 볼 수 있어요.\n${url}\n연결 코드: ${code} (7일 동안 사용)\n코드를 넣으면 선생님 승인 뒤에 볼 수 있어요.`;
   showDialog(`<h2>👪 ${esc(st.name)} 학부모 초대</h2><div class="code" style="font-size:30px;letter-spacing:3px">${code}</div>
     <p class="note">7일 동안 쓸 수 있고, 엄마와 아빠가 같은 코드를 써도 돼요. 코드를 넣으면 '학부모 연결'에 승인 대기로 들어와요.</p>
     <button class="p" id="invShare" style="width:100%">초대 메시지 보내기</button><button class="ghost" id="invCopy" style="width:100%;margin-top:8px">초대 메시지 복사</button>`);
