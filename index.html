@@ -70,6 +70,31 @@ button:disabled{opacity:.5;cursor:default}
 .slot .pn{font-size:9px;color:#aaa;font-weight:600}
 .slot.on{border-style:solid;background:#fff;box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 4px currentColor}
 .slot.off{border:none;background:repeating-linear-gradient(-45deg,#eee 0 5px,#e2e2e6 5px 9px);color:#aaa;cursor:default}
+/* 메모 · 우는 도장 */
+.slot{position:relative}
+.slot.cry{border:2px solid #E8821A!important;background:#fff7ef!important;color:#E8821A!important;box-shadow:none!important;font-size:22px}
+.slot .mdot{position:absolute;top:-3px;right:-3px;width:11px;height:11px;border-radius:50%;background:#8a8a90;border:2px solid #fff}
+.msheetbg{position:fixed;inset:0;background:#0006;display:none;z-index:60}
+.msheetbg.on{display:block}
+.msheet{position:fixed;left:50%;transform:translateX(-50%) translateY(100%);bottom:0;width:100%;max-width:520px;background:#fff;border-radius:22px 22px 0 0;padding:16px 16px 22px;z-index:61;transition:transform .25s;max-height:92vh;overflow:auto;box-shadow:0 -8px 30px #0003}
+.msheet.on{transform:translateX(-50%) translateY(0)}
+.msheet h2{font-size:17px;font-weight:800;margin:2px 0 4px}
+.mseg{display:flex;background:#f0f0f3;border-radius:12px;padding:4px;margin:10px 0}
+.mseg button{flex:1;border:none;background:none;border-radius:9px;padding:11px 0;font-weight:800;font-size:15px;color:#666;cursor:pointer;height:auto}
+.mseg button.on.good{background:#e7f7ec;color:#1b8a4b}
+.mseg button.on.warn{background:#fff0dc;color:#E8821A}
+.mchips{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}
+.mchip{border:1.5px solid #e6e6ea;background:#fff;border-radius:40px;padding:8px 12px;font-size:13px;font-weight:700;cursor:pointer;color:#444}
+.msheet textarea{width:100%;border:1px solid #e6e6ea;border-radius:12px;padding:10px;font-size:14.5px;font-family:inherit;min-height:62px;resize:none}
+.mtoggle{display:flex;align-items:center;gap:9px;margin:11px 0 2px;font-weight:700;font-size:14.5px}
+.msw{width:46px;height:27px;border-radius:20px;background:#d4d4da;position:relative;flex:none;cursor:pointer;transition:.2s}
+.msw.on{background:#FF5A4E}.msw.on.warn{background:#E8821A}
+.msw i{position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 2px #0003}
+.msw.on i{left:22px}
+.mrow{display:flex;gap:8px;margin-top:12px}
+.mbtn{height:48px;border:none;border-radius:13px;font-weight:800;font-size:15px;cursor:pointer;font-family:inherit}
+.mbtn.save{background:#FF5A4E;color:#fff;flex:1}
+.mbtn.del{background:#f4f4f4;color:#d93025;padding:0 16px}
 .stu-sel{display:flex;gap:8px;align-items:center;margin-bottom:10px}
 .who{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .whochip{display:inline-flex;align-items:center;gap:5px;border:1.5px solid currentColor;border-radius:50px;padding:3px 10px;font-size:13px;font-weight:700}
@@ -215,6 +240,19 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 </div>
 
 <dialog id="dlg"><div id="dlgBody"></div><div class="row" style="justify-content:flex-end;margin-top:14px"><button class="ghost" id="dlgClose">닫기</button></div></dialog>
+
+<div class="msheetbg" id="mBg"></div>
+<div class="msheet" id="mSheet">
+  <div style="width:38px;height:4px;background:#ddd;border-radius:3px;margin:0 auto 12px"></div>
+  <h2 id="mTitle">교시 메모</h2>
+  <div class="mseg" id="mSeg"><button class="on good" data-type="good">👍 칭찬</button><button data-type="warn">😢 주의</button></div>
+  <p style="font-weight:700;color:#555;font-size:13px;margin:4px 0">빠른 문구 (눌러서 넣기)</p>
+  <div class="mchips" id="mChips"></div>
+  <textarea id="mText" placeholder="자세히 적기 (선택)"></textarea>
+  <div class="mtoggle"><div class="msw on" id="mSw"><i></i></div><span id="mSwLabel">칭찬 도장 찍기</span></div>
+  <div class="mrow"><button class="mbtn del" id="mDel">지우기</button><button class="mbtn save" id="mSave">저장</button></div>
+  <p style="text-align:center;color:#8a8a90;font-size:12px;margin-top:9px">저장하면 도장판에 반영되고, 학부모 앱에 소식이 떠요.</p>
+</div>
 
 <script type="module">
 // ───────── Firebase 설정값 (앱의 core/Firebase.kt 와 같은 값) ─────────
@@ -668,29 +706,80 @@ function renderStamp() {
   sel.value = stampSid;
   const st = students.find(s => s.id === stampSid); if (!st) return;
   const mon = mondayStr(), same = st.week === mon, { periods, lv, isOff } = getPL(st);
+  const memo = same ? (st.memo || {}) : {};
   const today = (new Date().getDay() + 6) % 7;
   const w = weekStats(st, mon);
-  $("stampHead").innerHTML = `<div class="row" style="margin:4px 0 2px;align-items:baseline"><span class="pct-big">${w.pct}%</span><span class="note" style="margin:0">이번 주 달성률</span></div>`;
+  $("stampHead").innerHTML = `<div class="row" style="margin:4px 0 2px;align-items:baseline"><span class="pct-big">${w.pct}%</span><span class="note" style="margin:0">이번 주 달성률 · 교시를 눌러 메모</span></div>`;
   $("stampGrid").innerHTML = [0, 1, 2, 3, 4].map(d => {
     const bits = same ? ((st.days || [])[d] || "") : "";
     const slots = Array.from({ length: periods[d] }, (_, i) => {
       if (isOff(d, i + 1)) return `<div class="slot off"><span>${i + 1}</span><span class="pn">조퇴</span></div>`;
+      const note = memo[d + "_" + i];
       const m = (bits[i] && bits[i] !== "0") ? bits[i] : "0";
-      if (m !== "0") { const lk = lookFor(m); return `<div class="slot on" style="color:${hex(lk.color)}" data-d="${d}" data-i="${i}" data-on="1">${iconSvg(lk.icon, 22)}</div>`; }
-      return `<div class="slot" data-d="${d}" data-i="${i}" data-on="0">${i + 1}<span class="pn">교시</span></div>`;
+      if (m !== "0") { const lk = lookFor(m); return `<div class="slot on" style="color:${hex(lk.color)}" data-d="${d}" data-i="${i}">${iconSvg(lk.icon, 22)}${note ? '<span class="mdot"></span>' : ''}</div>`; }
+      if (note && note.t === "warn") return `<div class="slot cry" data-d="${d}" data-i="${i}">😢</div>`;
+      if (note && note.t === "good") return `<div class="slot" data-d="${d}" data-i="${i}">${i + 1}<span class="pn">교시</span><span class="mdot"></span></div>`;
+      return `<div class="slot" data-d="${d}" data-i="${i}">${i + 1}<span class="pn">교시</span></div>`;
     }).join("");
     return `<div class="dayrow ${d === today ? "today" : ""}"><div class="dl">${SHORT[d]}</div><div class="slots">${slots}</div></div>`;
   }).join("");
   const staff = Object.values(cls?.staff || {}).sort((a, b) => a.code < b.code ? -1 : 1);
-  $("stampWho").innerHTML = staff.length ? `<span class="note" style="margin:0 6px 0 0">도장 주인</span>` + staff.map(s => `<span class="whochip" style="color:${hex(s.color)}">${iconSvg(s.icon, 16)}${esc(s.name)}</span>`).join("") : "";
+  $("stampWho").innerHTML = `<span class="whochip" style="color:#1b8a4b">👍 칭찬</span><span class="whochip" style="color:#E8821A">😢 주의</span>` + (staff.length ? `<span class="note" style="margin:0 4px 0 6px">도장 주인</span>` + staff.map(s => `<span class="whochip" style="color:${hex(s.color)}">${iconSvg(s.icon, 16)}${esc(s.name)}</span>`).join("") : "");
 }
 $("stampStudent").onchange = () => { stampSid = $("stampStudent").value; renderStamp(); };
-$("stampGrid").onclick = async e => {
-  const el = e.target.closest("[data-d]"); if (!el || !stampSid) return;
-  const d = +el.dataset.d, i = +el.dataset.i, on = el.dataset.on !== "1";
-  el.style.opacity = ".5";
-  try { await setStampTx(stampSid, d, i, on); } catch (err) { say("stampMsg", authMsg(err)); }
-};
+$("stampGrid").onclick = e => { const el = e.target.closest("[data-d]"); if (!el || !stampSid) return; openMemo(stampSid, +el.dataset.d, +el.dataset.i); };
+
+// ───────── 교시 메모 (칭찬/주의 · 우는 도장) ─────────
+const GOOD_CHIPS = ["발표를 잘했어요","친구를 도와줬어요","끝까지 해냈어요","바르게 인사했어요","수업에 집중했어요","정리정돈을 잘했어요"];
+const WARN_CHIPS = ["선생님께 반말했어요","수업자료를 찢었어요","자리에 착석하지 않았어요","소리를 질렀어요","수업 중에 교실 밖을 나갔어요","울고 떼썼어요","다른 사람 물건을 함부로 사용했어요","스킨십을 시도했어요","수업 참여를 거부했어요","활동전환이 어려웠어요","친구/교사를 때렸어요"];
+const SH = ["월","화","수","목","금"];
+let mCur = { sid: null, d: 0, i: 0, type: "good", stamp: true };
+function openMemo(sid, d, i) {
+  const st = (students.find(s => s.id === sid)) || {}; const mon = mondayStr(); const same = st.week === mon;
+  const memo = same ? (st.memo || {}) : {}; const ex = memo[d + "_" + i];
+  const bits = same ? ((st.days || [])[d] || "") : ""; const stamped = !!(bits[i] && bits[i] !== "0");
+  mCur = { sid, d, i, type: ex ? ex.t : "good", stamp: ex ? (ex.t === "good" && stamped) : true };
+  $("mTitle").textContent = `${SH[d]}요일 ${i + 1}교시`;
+  $("mText").value = ex ? (ex.x || "") : "";
+  mSetType(mCur.type, true);
+  $("mDel").style.display = (ex || stamped) ? "" : "none";
+  $("mBg").classList.add("on"); $("mSheet").classList.add("on");
+}
+function mSetType(t, keep) {
+  mCur.type = t;
+  [...$("mSeg").children].forEach(b => b.className = b.dataset.type === t ? ("on " + t) : "");
+  const chips = t === "good" ? GOOD_CHIPS : WARN_CHIPS;
+  $("mChips").innerHTML = chips.map(c => `<span class="mchip">${c}</span>`).join("");
+  [...$("mChips").children].forEach(c => c.onclick = () => { const ta = $("mText"); ta.value = (ta.value ? ta.value + " " : "") + c.textContent; });
+  $("mSwLabel").textContent = t === "good" ? "칭찬 도장 찍기" : "주의(우는) 도장 찍기";
+  if (!keep) mCur.stamp = true;
+  mSetStamp(mCur.stamp);
+}
+function mSetStamp(on) { mCur.stamp = !!on; $("mSw").className = "msw" + (on ? " on" : "") + (mCur.type === "warn" ? " warn" : ""); }
+function mClose() { $("mBg").classList.remove("on"); $("mSheet").classList.remove("on"); }
+$("mBg").onclick = mClose;
+[...$("mSeg").children].forEach(b => b.onclick = () => mSetType(b.dataset.type));
+$("mSw").onclick = () => mSetStamp(!mCur.stamp);
+$("mSave").onclick = async () => { try { await saveMemoTx(mCur.sid, mCur.d, mCur.i, mCur.type, $("mText").value.trim(), mCur.stamp, false); mClose(); } catch (e) { alert(authMsg(e)); } };
+$("mDel").onclick = async () => { try { await saveMemoTx(mCur.sid, mCur.d, mCur.i, mCur.type, "", false, true); mClose(); } catch (e) { alert(authMsg(e)); } };
+async function saveMemoTx(sid, d, i, type, text, stampOn, del) {
+  const code = (typeof myCode === "function") ? myCode() : myCode;
+  await runTransaction(db, async tx => {
+    const ref = doc(db, "classes", cid, "students", sid);
+    const snap = await tx.get(ref); const s = snap.data() || {};
+    const { periods } = getPL(s); const mon = mondayStr(); const same = s.week === mon;
+    const arr = [0, 1, 2, 3, 4].map(dd => { const bits = same ? ((s.days || [])[dd] || "") : ""; return Array.from({ length: periods[dd] }, (_, k) => (bits[k] && bits[k] !== "0") ? bits[k] : "0"); });
+    const memo = same ? Object.assign({}, s.memo || {}) : {};
+    const upd = {};
+    if (!same) { const rec = storedWeekRec(s); if (rec) upd.hist = (s.hist || []).filter(h => h.w !== rec.w).concat([rec]).sort((a, b) => a.w < b.w ? -1 : 1).slice(-60); }
+    const key = d + "_" + i;
+    if (del) { arr[d][i] = "0"; delete memo[key]; }
+    else { arr[d][i] = (type === "good" && stampOn) ? code : "0"; memo[key] = { t: type, x: text, by: code, at: Date.now() }; }
+    upd.week = mon; upd.days = arr.map(a => a.join("")); upd.memo = memo; upd.updatedAt = serverTimestamp();
+    upd.last = { at: Date.now(), d, i, by: code, t: type };
+    tx.update(ref, upd);
+  });
+}
 </script>
 </body>
 </html>
