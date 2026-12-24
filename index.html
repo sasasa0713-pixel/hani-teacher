@@ -212,7 +212,7 @@ button{white-space:nowrap;flex-shrink:0}.tabbar button,.seg button,.mseg button{
       <h2>📱 바로가기 · 알림 <small>이 기기</small></h2>
       <div class="li" id="hsRow" style="margin-bottom:8px"><span class="nm"><b>홈 화면 바로가기</b><small>아이콘을 눌러 앱처럼 열어요</small></span><span class="acts"><button class="sm p" id="btnHs">추가</button></span></div>
       <div class="li"><span class="nm"><b>내 알림</b><small id="tpState"></small></span><span class="acts"><button class="sm p" id="btnTp">켜기</button></span></div>
-      <p class="note" style="margin-top:10px">학부모가 피드백을 남기거나 연결 승인을 요청하면 알려 드려요. 평일 8시~18시에만 울리고, 그 밖의 시간에 온 것은 다음 평일 아침 8시 30분에 한 번에 알려요.</p>
+      <p class="note" style="margin-top:10px">학부모가 피드백을 남기거나 새로 연결되면 알려 드려요. 평일 8시~18시에만 울리고, 그 밖의 시간에 온 것은 다음 평일 아침 8시 30분에 한 번에 알려요.</p>
       <div class="msg" id="tpMsg"></div>
     </div>
 
@@ -239,7 +239,7 @@ button{white-space:nowrap;flex-shrink:0}.tabbar button,.seg button,.mseg button{
 
     <div class="card">
       <h2>👪 학부모 연결 <small id="parCount"></small></h2>
-      <p class="note">승인한 학부모는 자기 자녀의 도장판과 메모만 볼 수 있어요. 초대는 학생 목록의 '수정'에서 해요.</p>
+      <p class="note">연결 코드를 넣은 학부모는 승인 없이 바로 자기 자녀의 도장판과 메모를 볼 수 있어요. 코드는 그 가정에만 전해 주세요. 초대는 학생 목록의 '수정'에서 해요.</p>
       <div class="list" id="parBody"></div>
       <p class="note" style="margin:14px 0 6px;font-weight:700;color:#111">학부모 알림</p>
       <div class="row" style="flex-wrap:wrap"><select id="pushMode" style="width:100%" aria-label="알림 방식"><option value="daily">하교할 때 하루 한 번</option><option value="instant">새 메모를 남길 때마다</option><option value="off">보내지 않기</option></select><select id="pushTime" aria-label="알림 시각" style="flex:1;width:auto"></select><button class="p" id="btnPush">저장</button></div>
@@ -671,18 +671,31 @@ $("parBody").onclick = async e => {
   const ok = e.target.dataset.pok, cut = e.target.dataset.pcut;
   try {
     if (ok) await updateDoc(doc(db, "classes", cid, "parents", ok), { status: "ok" });
-    if (cut && confirm("이 학부모의 연결을 끊을까요? 더는 소식을 볼 수 없어요.")) await deleteDoc(doc(db, "classes", cid, "parents", cut));
+    if (cut) cutParent(parents.find(p => p.id === cut));
   } catch (err) { alert(authMsg(err)); }
 };
+/** 연결 끊기: 같은 코드로 다시 들어오지 못하게 코드까지 막을 수 있어요 */
+function cutParent(p) {
+  if (!p) return;
+  showDialog(`<h2>연결 끊기</h2><p class="note"><b>${esc(students.find(s => s.id === p.studentId)?.name || "학생")} · ${esc(p.label)}</b>님은 더는 소식을 볼 수 없어요. 연결 코드 <b>${esc(p.code)}</b>도 못 쓰게 할까요?</p>
+    <button class="p" id="cutBoth" style="width:100%">연결을 끊고 코드도 막기</button><button class="ghost" id="cutOnly" style="width:100%;margin-top:8px">연결만 끊기 (코드는 계속 쓸 수 있어요)</button>`);
+  const go = async both => { try {
+    let left = false; const jr = doc(db, "joinCodes", p.code);
+    if (both && (await getDoc(jr)).exists()) await deleteDoc(jr).catch(() => { left = true; });
+    await deleteDoc(doc(db, "classes", cid, "parents", p.id)); $("dlg").close();
+    if (left) alert("연결은 끊었지만 코드는 막지 못했어요. 코드를 만든 선생님만 막을 수 있어요.");
+  } catch (e) { alert(authMsg(e)); } };
+  $("cutBoth").onclick = () => go(true); $("cutOnly").onclick = () => go(false);
+}
 // 학부모 초대 코드: 8자리, 7일 동안 사용 (연결한 뒤에도 승인이 필요해요)
 async function inviteParent(st) {
   const A = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
   const code = [...crypto.getRandomValues(new Uint32Array(8))].map(n => A[n % A.length]).join("");
   await setDoc(doc(db, "joinCodes", code), { classId: cid, type: "parent", studentId: st.id, owner: auth.currentUser.uid, expiresAt: Date.now() + 7 * 86400000 });
   const url = `${PARENT_URL}?code=${code}`;
-  const text = `[참잘했어요(학부모)] 우리 아이의 학교 소식을 볼 수 있어요.\n${url}\n연결 코드: ${code} (7일 동안 사용)\n코드를 넣으면 선생님 승인 뒤에 볼 수 있어요.`;
+  const text = `[참잘했어요(학부모)] 우리 아이의 학교 소식을 볼 수 있어요.\n${url}\n연결 코드: ${code} (7일 동안 사용)\n코드를 넣으면 바로 볼 수 있어요. 다른 분에게는 전하지 말아 주세요.`;
   showDialog(`<h2>👪 ${esc(st.name)} 학부모 초대</h2><div class="code" style="font-size:30px;letter-spacing:3px">${code}</div>
-    <p class="note">7일 동안 쓸 수 있고, 엄마와 아빠가 같은 코드를 써도 돼요. 코드를 넣으면 '학부모 연결'에 승인 대기로 들어와요.</p>
+    <p class="note">7일 동안 쓸 수 있고, 엄마와 아빠가 같은 코드를 써도 돼요. 코드를 넣으면 승인 없이 바로 연결되니 그 가정에만 전해 주세요.</p>
     <button class="p" id="invShare" style="width:100%">초대 메시지 보내기</button><button class="ghost" id="invCopy" style="width:100%;margin-top:8px">초대 메시지 복사</button>`);
   if (!navigator.share) $("invShare").classList.add("hidden");
   $("invShare").onclick = () => navigator.share({ text }).catch(() => {});
