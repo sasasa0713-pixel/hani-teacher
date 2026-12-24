@@ -79,7 +79,30 @@ input:focus{outline:2px solid var(--a);border-color:transparent}
 .slot{width:42px;height:42px;border-radius:50%;border:2px dashed #cfcfd4;background:#fafafa;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700;color:#aaa;font-size:14px;flex:none}
 .slot .pn{font-size:9px;color:#bbb;font-weight:600}
 .slot.on{border-style:solid;background:#fff;box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 4px currentColor}
-button.slot{font-family:inherit;padding:0;cursor:pointer;transition:transform .12s}
+button.slot{font-family:inherit;padding:0;cursor:pointer;transition:transform .12s;position:relative}
+.slot.cry{border:2px solid #E8821A!important;background:#fff7ef!important;color:#E8821A!important;box-shadow:none!important;font-size:19px}
+.slot .mdot{position:absolute;top:-3px;right:-3px;width:10px;height:10px;border-radius:50%;background:#8a8a90;border:2px solid #fff}
+.msheetbg{position:fixed;inset:0;background:#0006;display:none;z-index:70}
+.msheetbg.on{display:block}
+.msheet{position:fixed;left:50%;transform:translateX(-50%) translateY(100%);bottom:0;width:100%;max-width:520px;background:#fff;border-radius:22px 22px 0 0;padding:16px 16px 22px;z-index:71;transition:transform .25s;max-height:92vh;overflow:auto;box-shadow:0 -8px 30px #0003}
+.msheet.on{transform:translateX(-50%) translateY(0)}
+.msheet h2{font-size:17px;font-weight:800;margin:2px 0 4px}
+.mseg{display:flex;background:#f0f0f3;border-radius:12px;padding:4px;margin:10px 0}
+.mseg button{flex:1;border:none;background:none;border-radius:9px;padding:11px 0;font-weight:800;font-size:15px;color:#666;cursor:pointer;height:auto}
+.mseg button.on.good{background:#e7f7ec;color:#1b8a4b}
+.mseg button.on.warn{background:#fff0dc;color:#E8821A}
+.mchips{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}
+.mchip{border:1.5px solid #ededf1;background:#fff;border-radius:40px;padding:8px 12px;font-size:13px;font-weight:700;cursor:pointer;color:#444}
+.msheet textarea{width:100%;border:1px solid #ededf1;border-radius:12px;padding:10px;font-size:14.5px;font-family:inherit;min-height:62px;resize:none}
+.mtoggle{display:flex;align-items:center;gap:9px;margin:11px 0 2px;font-weight:700;font-size:14.5px}
+.msw{width:46px;height:27px;border-radius:20px;background:#d4d4da;position:relative;flex:none;cursor:pointer;transition:.2s}
+.msw.on{background:#FF5A4E}.msw.on.warn{background:#E8821A}
+.msw i{position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 2px #0003}
+.msw.on i{left:22px}
+.mrow{display:flex;gap:8px;margin-top:12px}
+.mbtn{height:48px;border:none;border-radius:13px;font-weight:800;font-size:15px;cursor:pointer;font-family:inherit}
+.mbtn.save{background:#FF5A4E;color:#fff;flex:1}
+.mbtn.del{background:#f4f4f4;color:#d93025;padding:0 16px}
 button.slot:hover{transform:scale(1.08);border-color:var(--a)}
 button.slot:focus-visible{outline:3px solid var(--a);outline-offset:2px}
 .sb-tip{font-size:13px;color:var(--m);margin:-4px 0 10px}
@@ -224,11 +247,24 @@ html.saver.idle #saverBar{opacity:0;pointer-events:none}
 <dialog id="stuDlg">
   <h2 id="sbName"></h2>
   <div class="sb-top"><span class="sb-pct" id="sbPct"></span><span class="sb-sub" id="sbSub"></span></div>
-  <p class="sb-tip">빈 칸을 누르면 도장을 찍고, 찍힌 도장을 누르면 지워요.</p>
+  <p class="sb-tip">교시를 누르면 👍칭찬·😢주의 메모와 도장을 남길 수 있어요.</p>
   <div class="daywrap" id="sbGrid"></div>
   <div class="msg" id="sbMsg"></div>
   <div class="who" id="sbWho"></div>
+  <div id="sbMemos"></div>
   <div class="dlg-acts"><button class="p" id="sbClose">닫기</button></div>
+  <div class="msheetbg" id="mBg"></div>
+  <div class="msheet" id="mSheet">
+    <div style="width:38px;height:4px;background:#ddd;border-radius:3px;margin:0 auto 12px"></div>
+    <h2 id="mTitle">교시 메모</h2>
+    <div class="mseg" id="mSeg"><button class="on good" data-type="good">👍 칭찬</button><button data-type="warn">😢 주의</button></div>
+    <p style="font-weight:700;color:#555;font-size:13px;margin:4px 0">빠른 문구 (눌러서 넣기)</p>
+    <div class="mchips" id="mChips"></div>
+    <textarea id="mText" placeholder="자세히 적기 (선택)"></textarea>
+    <div class="mtoggle"><div class="msw on" id="mSw"><i></i></div><span id="mSwLabel">칭찬 도장 찍기</span></div>
+    <div class="mrow"><button class="mbtn del" id="mDel">지우기</button><button class="mbtn save" id="mSave">저장</button></div>
+    <p style="text-align:center;color:#8a8a90;font-size:12px;margin-top:9px">저장하면 도장판에 반영되고, 학부모 앱에 소식이 떠요.</p>
+  </div>
 </dialog>
 
 <div class="celebrate" id="celebrate"></div>
@@ -376,19 +412,25 @@ function openStu(sid){
   $("sbPct").textContent=w.pct+"%";
   $("sbSub").textContent=`이번 주 달성률 · 도장 ${w.got}개`;
   const mon=mondayStr(), same=st.week===mon, {periods,lv,isOff}=getPL(st);
+  const memo=same?(st.memo||{}):{};
   const today=(new Date().getDay()+6)%7;
   $("sbGrid").innerHTML=[0,1,2,3,4].map(d=>{
     const bits=same?((st.days||[])[d]||""):"";
     const slots=Array.from({length:periods[d]},(_,i)=>{
       if(isOff(d,i+1))return `<div class="slot off"><span>${i+1}</span><span class="pn">조퇴</span></div>`;
+      const note=memo[d+"_"+i];
       const m=(bits[i]&&bits[i]!=="0")?bits[i]:"0";
-      if(m!=="0"){const lk=lookFor(m);return `<button class="slot on" data-d="${d}" data-i="${i}" data-on="1" title="${esc(lk.name)} 도장 · 누르면 지워요" style="color:${hex(lk.color)}">${iconSvg(lk.icon,20)}</button>`;}
-      return `<button class="slot" data-d="${d}" data-i="${i}" title="누르면 도장을 찍어요">${i+1}<span class="pn">교시</span></button>`;
+      if(m!=="0"){const lk=lookFor(m);return `<button class="slot on" data-d="${d}" data-i="${i}" title="누르면 메모·도장" style="color:${hex(lk.color)}">${iconSvg(lk.icon,20)}${note?'<span class="mdot"></span>':''}</button>`;}
+      if(note&&note.t==="warn")return `<button class="slot cry" data-d="${d}" data-i="${i}" title="누르면 메모">😢</button>`;
+      if(note&&note.t==="good")return `<button class="slot" data-d="${d}" data-i="${i}" title="누르면 메모">${i+1}<span class="pn">교시</span><span class="mdot"></span></button>`;
+      return `<button class="slot" data-d="${d}" data-i="${i}" title="누르면 메모·도장">${i+1}<span class="pn">교시</span></button>`;
     }).join("");
     return `<div class="dayrow ${d===today?"today":""}"><div class="dl">${["월","화","수","목","금"][d]}</div><div class="slots">${slots}</div></div>`;
   }).join("");
   const staff=Object.values(cls?.staff||{}).filter(s=>s.code&&s.code!=="1").sort((a,b)=>a.code<b.code?-1:1);
-  $("sbWho").innerHTML=staff.length?`<span class="sb-sub" style="margin-right:4px">도장 주인</span>`+staff.map(s=>`<span class="whochip" style="color:${hex(s.color)}">${iconSvg(s.icon,15)}${esc(s.name)}</span>`).join(""):"";
+  $("sbWho").innerHTML=`<span class="whochip" style="color:#1b8a4b">👍 칭찬</span><span class="whochip" style="color:#E8821A">😢 주의</span>`+(staff.length?`<span class="sb-sub" style="margin:0 4px">도장 주인</span>`+staff.map(s=>`<span class="whochip" style="color:${hex(s.color)}">${iconSvg(s.icon,15)}${esc(s.name)}</span>`).join(""):"");
+  const ms=Object.entries(memo).map(([k,v])=>{const[dd,ii]=k.split("_").map(Number);return {d:dd,i:ii,...v};}).sort((a,b)=>(a.d-b.d)||(a.i-b.i));
+  $("sbMemos").innerHTML=ms.length?`<div class="sb-sub" style="margin:12px 0 4px">이번 주 메모</div>`+ms.map(n=>`<div style="display:flex;gap:9px;padding:8px 0;border-top:1px solid #ededf1"><div style="width:30px;height:30px;border-radius:9px;flex:none;display:flex;align-items:center;justify-content:center;background:${n.t==="warn"?"#fff0dc":"#e7f7ec"};font-size:16px">${n.t==="warn"?"😢":"👍"}</div><div style="flex:1;font-size:13.5px"><b style="color:#8a8a90;font-weight:700;font-size:12px">${["월","화","수","목","금"][n.d]} ${n.i+1}교시</b><br>${esc(n.x||(n.t==="warn"?"주의가 필요했어요.":"칭찬 도장을 받았어요."))}</div></div>`).join(""):"";
   if(!$("stuDlg").open){ say("sbMsg",""); $("stuDlg").showModal(); }
 }
 // ── 도장 찍기 / 지우기 (선생님 앱과 같은 방식으로 저장) ──
@@ -409,22 +451,65 @@ async function setStampTx(sid,d,i,on){
     tx.update(ref,upd);
   });
 }
-let stamping=false;
-$("sbGrid").addEventListener("click",async e=>{
-  const el=e.target.closest("button[data-d]");if(!el||!stuSid||stamping)return;
-  const d=+el.dataset.d,i=+el.dataset.i,on=el.dataset.on!=="1";
-  stamping=true;el.style.opacity=".5";say("sbMsg","");
-  try{
-    await setStampTx(stuSid,d,i,on);
-    const snap=await getDoc(doc(db,"classes",cid,"students",stuSid));
-    const k=students.findIndex(s=>s.id===stuSid);if(k>=0)students[k]={id:stuSid,...snap.data()};
-    await refresh(true);
-    if(on){el.style.opacity="";}
-    openStu(stuSid);
-    const f=$("sbGrid").querySelector(`button[data-d="${d}"][data-i="${i}"]`);if(f)f.focus();
-  }catch(err){el.style.opacity="";say("sbMsg",authMsg(err));}
-  finally{stamping=false;}
-});
+$("sbGrid").addEventListener("click",e=>{const el=e.target.closest("button[data-d]");if(!el||!stuSid)return;openMemo(stuSid,+el.dataset.d,+el.dataset.i);});
+
+// ── 교시 메모 (칭찬/주의 · 우는 도장) ──
+const GOOD_CHIPS=["발표를 잘했어요","친구를 도와줬어요","끝까지 해냈어요","바르게 인사했어요","수업에 집중했어요","정리정돈을 잘했어요"];
+const WARN_CHIPS=["선생님께 반말했어요","수업자료를 찢었어요","자리에 착석하지 않았어요","소리를 질렀어요","수업 중에 교실 밖을 나갔어요","울고 떼썼어요","다른 사람 물건을 함부로 사용했어요","스킨십을 시도했어요","수업 참여를 거부했어요","활동전환이 어려웠어요","친구/교사를 때렸어요"];
+const SH=["월","화","수","목","금"];
+let mCur={sid:null,d:0,i:0,type:"good",stamp:true};
+function openMemo(sid,d,i){
+  const st=(students.find(s=>s.id===sid))||{};const mon=mondayStr();const same=st.week===mon;
+  const memo=same?(st.memo||{}):{};const ex=memo[d+"_"+i];
+  const bits=same?((st.days||[])[d]||""):"";const stamped=!!(bits[i]&&bits[i]!=="0");
+  mCur={sid,d,i,type:ex?ex.t:"good",stamp:ex?(ex.t==="good"&&stamped):true};
+  $("mTitle").textContent=`${SH[d]}요일 ${i+1}교시`;
+  $("mText").value=ex?(ex.x||""):"";
+  mSetType(mCur.type,true);
+  $("mDel").style.display=(ex||stamped)?"":"none";
+  $("mBg").classList.add("on");$("mSheet").classList.add("on");
+}
+function mSetType(t,keep){
+  mCur.type=t;
+  [...$("mSeg").children].forEach(b=>b.className=b.dataset.type===t?("on "+t):"");
+  const chips=t==="good"?GOOD_CHIPS:WARN_CHIPS;
+  $("mChips").innerHTML=chips.map(c=>`<span class="mchip">${c}</span>`).join("");
+  [...$("mChips").children].forEach(c=>c.onclick=()=>{const ta=$("mText");ta.value=(ta.value?ta.value+" ":"")+c.textContent;});
+  $("mSwLabel").textContent=t==="good"?"칭찬 도장 찍기":"주의(우는) 도장 찍기";
+  if(!keep)mCur.stamp=true;
+  mSetStamp(mCur.stamp);
+}
+function mSetStamp(on){mCur.stamp=!!on;$("mSw").className="msw"+(on?" on":"")+(mCur.type==="warn"?" warn":"");}
+function mClose(){$("mBg").classList.remove("on");$("mSheet").classList.remove("on");}
+$("mBg").onclick=mClose;
+[...$("mSeg").children].forEach(b=>b.onclick=()=>mSetType(b.dataset.type));
+$("mSw").onclick=()=>mSetStamp(!mCur.stamp);
+$("mSave").onclick=async()=>{try{await saveMemoTx(mCur.sid,mCur.d,mCur.i,mCur.type,$("mText").value.trim(),mCur.stamp,false);mClose();}catch(e){alert(authMsg(e));}};
+$("mDel").onclick=async()=>{try{await saveMemoTx(mCur.sid,mCur.d,mCur.i,mCur.type,"",false,true);mClose();}catch(e){alert(authMsg(e));}};
+async function afterMemoSave(sid){
+  try{const snap=await getDoc(doc(db,"classes",cid,"students",sid));const k=students.findIndex(s=>s.id===sid);if(k>=0)students[k]={id:sid,...snap.data()};}catch(e){}
+  await refresh(true);
+  if($("stuDlg").open)openStu(sid);
+}
+async function saveMemoTx(sid,d,i,type,text,stampOn,del){
+  const code=myCode();
+  await runTransaction(db,async tx=>{
+    const ref=doc(db,"classes",cid,"students",sid);
+    const snap=await tx.get(ref);const s=snap.data()||{};
+    const{periods}=getPL(s);const mon=mondayStr();const same=s.week===mon;
+    const arr=[0,1,2,3,4].map(dd=>{const bits=same?((s.days||[])[dd]||""):"";return Array.from({length:periods[dd]},(_,k)=>(bits[k]&&bits[k]!=="0")?bits[k]:"0");});
+    const memo=same?Object.assign({},s.memo||{}):{};
+    const upd={};
+    if(!same){const rec=storedWeekRec(s);if(rec)upd.hist=(s.hist||[]).filter(h=>h.w!==rec.w).concat([rec]).sort((a,b)=>a.w<b.w?-1:1).slice(-60);}
+    const key=d+"_"+i;
+    if(del){arr[d][i]="0";delete memo[key];}
+    else{arr[d][i]=(type==="good"&&stampOn)?code:"0";memo[key]={t:type,x:text,by:code,at:Date.now()};}
+    upd.week=mon;upd.days=arr.map(a=>a.join(""));upd.memo=memo;upd.updatedAt=serverTimestamp();
+    upd.last={at:Date.now(),d,i,by:code,t:type};
+    tx.update(ref,upd);
+  });
+  await afterMemoSave(sid);
+}
 
 // ── 설정 다이얼로그 ──
 let REWARDS=[];
