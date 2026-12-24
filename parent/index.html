@@ -132,6 +132,7 @@ dialog{border:none;border-radius:18px;padding:20px;width:calc(100% - 32px);max-w
 </div>
 
 <dialog id="memoDlg" aria-labelledby="memoKind"><h2 id="memoKind"></h2><p class="note" id="memoWhen"></p><p id="memoText" style="font-size:19px;line-height:1.6;margin:14px 0 20px;white-space:pre-wrap;overflow-wrap:anywhere"></p><button class="p" id="memoClose" style="width:100%">확인</button></dialog>
+<dialog id="denyDlg"><h2>차단된 알림 풀기</h2><ol><li>홈 화면의 <b>이 앱 아이콘</b>을 길게 누르고 <b>앱 정보(ⓘ) → 알림</b>에서 허용해요.</li><li>앱 정보가 없으면 휴대폰 <b>설정 → 애플리케이션</b>에서 쓰는 브라우저(<b>삼성 인터넷</b>이나 <b>Chrome</b>)를 골라 <b>알림</b>을 허용해요.</li><li>브라우저의 <b>설정</b>에서 <b>사이트 알림</b> 목록을 열어 <b>sasasa0713-pixel.github.io</b>를 허용으로 바꿔요.</li><li>앱을 닫았다가 다시 열고 <b>켜기</b>를 눌러요.</li></ol><button class="p full" id="denyClose" style="margin-top:12px">확인</button></dialog>
 <dialog id="homeDlg"><h2>홈 화면에 추가하기</h2><ol id="homeSteps"></ol><button class="p full" id="homeClose" style="margin-top:12px">확인</button></dialog>
 
 <script type="module">
@@ -344,9 +345,9 @@ function renderPush() {
   const on = pushOn();
   if (on && sub) okLinks().forEach(l => { const s = st[key(l)]; if (!s.push && !s.fixing) { s.fixing = true; updateDoc(pref(l), { push: true, sub: JSON.parse(JSON.stringify(sub)) }).catch(() => {}); } });
   const why = isIOS && !standalone ? "홈 화면에 추가한 아이콘으로 열면 켤 수 있어요" : !canPush ? "이 브라우저는 알림을 지원하지 않아요. 크롬이나 삼성 인터넷으로 열어 주세요"
-    : Notification.permission === "denied" ? "휴대폰 설정에서 이 페이지의 알림을 허용해 주세요" : !vapid ? "선생님이 알림을 준비하고 있어요" : "";
+    : Notification.permission === "denied" ? "이 브라우저에서 알림이 차단되어 있어요. '켜기'를 누르면 푸는 방법이 나와요" : !vapid ? "선생님이 알림을 준비하고 있어요" : "";
   $("pushState").textContent = on ? "켜져 있어요. 소식이 있는 날 알려 드려요" : why || "꺼져 있어요";
-  $("btnPush").textContent = on ? "끄기" : "켜기"; $("btnPush").disabled = !on && !!why;
+  $("btnPush").textContent = on ? "끄기" : "켜기"; $("btnPush").disabled = false;
   $("pushBan").classList.toggle("hidden", on || !!why || !okLinks().length || store.get("gj_push_off", false));
   $("setHome").classList.toggle("hidden", standalone);
 }
@@ -363,7 +364,13 @@ async function turnOn(msg) {
 }
 $("btnPushBan").onclick = () => turnOn("pushBanMsg");
 $("btnPush").onclick = async () => {
-  if (!pushOn()) return turnOn("pushMsg");
+  if (!pushOn()) {
+    if (isIOS && !standalone) return $("btnHome").onclick();
+    if (!canPush) return say("pushMsg", "크롬으로 열면 알림을 켤 수 있어요");
+    if (Notification.permission === "denied") return $("denyDlg").showModal();
+    if (!vapid) return say("pushMsg", "인터넷 연결을 확인하고 잠시 뒤 다시 눌러 주세요");
+    return turnOn("pushMsg");
+  }
   try { await savePush(false); store.set("gj_push", false); store.set("gj_push_off", true); sub && await sub.unsubscribe(); sub = null; say("pushMsg", ""); }
   catch (e) { say("pushMsg", "알림을 끄지 못했어요. 잠시 뒤 다시 눌러 주세요"); }
   renderPush();
@@ -377,6 +384,7 @@ $("btnHome").onclick = async () => {
   $("homeSteps").innerHTML = isIOS ? "<li>사파리의 <b>공유 버튼</b>을 눌러요.</li><li><b>홈 화면에 추가</b>를 눌러요.</li><li>새 아이콘으로 열면 연결 코드를 한 번 더 넣어야 해요.</li>" : "<li>브라우저의 <b>메뉴 버튼</b>을 눌러요.</li><li><b>홈 화면에 추가</b>나 <b>앱 설치</b>를 눌러요.</li>";
   $("homeDlg").showModal();
 };
+$("denyClose").onclick = () => $("denyDlg").close();
 $("homeClose").onclick = () => $("homeDlg").close();
 
 // ───── 시작 (위의 준비가 모두 끝난 뒤에 실행해야 해요) ─────
@@ -385,7 +393,8 @@ onAuthStateChanged(auth, async user => {
   if (!user) { try { await signInAnonymously(auth); } catch (e) { say("linkMsg", "인터넷 연결을 확인하고 다시 열어 주세요"); } return; }
   uid = user.uid;
   links.forEach(watch);
-  getDoc(doc(db, "config", "webpush")).then(s => { vapid = s.data()?.publicKey || null; return syncPush(); }).catch(() => {}).finally(renderPush);
+  // 알림 준비가 나중에 끝나도 페이지를 다시 열 필요 없이 버튼이 켜지게 계속 지켜봐요
+  onSnapshot(doc(db, "config", "webpush"), s => { vapid = s.data()?.publicKey || null; syncPush().catch(() => {}).finally(renderPush); }, () => {});
 });
 </script>
 </body>
