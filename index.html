@@ -3,7 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>참 잘했어요! 교사 관리</title>
+<title>참잘했어요(교사)</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="참잘했어요(교사)">
+<link rel="apple-touch-icon" href="t-icon-180.png">
+<link rel="icon" href="t-icon-192.png">
 <style>
 :root{--a:#FF5A4E;--y:#FFD24A;--m:#8e8e93;--bg:#f4f4f6;--card:#fff;--line:#e6e6ea;--g:#1f9d55;--err:#d93025}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -201,6 +209,14 @@ button{white-space:nowrap;flex-shrink:0}.tabbar button,.seg button,.mseg button{
     </div>
 
     <div class="card">
+      <h2>📱 바로가기 · 알림 <small>이 기기</small></h2>
+      <div class="li" id="hsRow" style="margin-bottom:8px"><span class="nm"><b>홈 화면 바로가기</b><small>아이콘을 눌러 앱처럼 열어요</small></span><span class="acts"><button class="sm p" id="btnHs">추가</button></span></div>
+      <div class="li"><span class="nm"><b>내 알림</b><small id="tpState"></small></span><span class="acts"><button class="sm p" id="btnTp">켜기</button></span></div>
+      <p class="note" style="margin-top:10px">학부모가 피드백을 남기거나 연결 승인을 요청하면 알려 드려요. 평일 8시~18시에만 울리고, 그 밖의 시간에 온 것은 다음 평일 아침 8시 30분에 한 번에 알려요.</p>
+      <div class="msg" id="tpMsg"></div>
+    </div>
+
+    <div class="card">
       <h2>🔒 공용 도장 비밀번호 <small>개인 비밀번호가 없을 때 쓰는 4자리</small></h2>
       <p class="note">잊어버렸다면 여기서 새로 정하면 돼요. 연결된 기기에 바로 적용돼요.</p>
       <div class="row"><input id="pin1" type="password" inputmode="numeric" maxlength="4" placeholder="새 4자리"><input id="pin2" type="password" inputmode="numeric" maxlength="4" placeholder="한 번 더"><button class="p" id="btnPin">바꾸기</button></div>
@@ -281,7 +297,7 @@ const firebaseConfig = {
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail,
   EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, doc, getDoc, getDocs, collection, onSnapshot, updateDoc, setDoc, addDoc, deleteDoc, writeBatch, runTransaction, arrayUnion, where, query, orderBy, serverTimestamp }
+import { getFirestore, doc, getDoc, getDocs, collection, onSnapshot, updateDoc, setDoc, addDoc, deleteDoc, writeBatch, runTransaction, arrayUnion, where, query, orderBy, serverTimestamp, deleteField }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const app = initializeApp(firebaseConfig);
@@ -394,8 +410,8 @@ $("btnForgot").onclick = async () => {
   try { await sendPasswordResetEmail(auth, em); say("loginMsg", "재설정 메일을 보냈어요. 메일함을 확인해 주세요", true); }
   catch (e) { say("loginMsg", authMsg(e)); }
 };
-$("btnLogout").onclick = () => signOut(auth);
-$("btnLogout2").onclick = () => signOut(auth);
+$("btnLogout").onclick = () => leave();
+$("btnLogout2").onclick = () => leave();
 
 // ───────── 반 만들기 / 초대받아 들어가기 ─────────
 $("setupSeg").onclick = e => {
@@ -477,7 +493,7 @@ function enterClass(id) {
   subs.push(onSnapshot(collection(db, "classes", cid, "parents"), s => { parents = s.docs.map(d => ({ id: d.id, ...d.data() })); renderParents(); }, () => {}));
   feedback = []; renderFb();
   subs.push(onSnapshot(collection(db, "classes", cid, "feedback"), s => { feedback = s.docs.map(d => ({ id: d.id, ...d.data() })); renderFb(); renderStamp(); }, () => {}));
-  subs.push(onSnapshot(doc(db, "config", "webpush"), s => { pushReady = s.exists(); renderPushConf(); }, () => {}));
+  subs.push(onSnapshot(doc(db, "config", "webpush"), s => { pushReady = s.exists(); vapid = s.data()?.publicKey || null; renderPushConf(); syncTp(); }, () => {}));
 }
 
 onAuthStateChanged(auth, async user => {
@@ -493,7 +509,7 @@ onAuthStateChanged(auth, async user => {
     else show("setup");
   } catch (e) { show("setup"); say("setupMsg", authMsg(e)); }
 });
-$("btnLogout3").onclick = () => signOut(auth);
+$("btnLogout3").onclick = () => leave();
 
 // 탭 (도장 찍기 / 관리)
 function setTab(id) {
@@ -672,6 +688,65 @@ async function inviteParent(st) {
   $("invShare").onclick = () => navigator.share({ text }).catch(() => {});
   $("invCopy").onclick = async () => { try { await navigator.clipboard.writeText(text); $("invCopy").textContent = "복사했어요"; } catch (e) { alert(text); } };
 }
+
+// ───────── 이 기기의 바로가기 · 내 알림 ─────────
+const tIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const tApp = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const tCan = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
+const active = reg => reg.active ? reg : new Promise(ok => { const w = reg.installing || reg.waiting; if (!w) return ok(reg); w.addEventListener("statechange", () => { if (w.state === "activated") ok(reg); }); });
+const tSw = "serviceWorker" in navigator ? navigator.serviceWorker.register("sw.js").then(active).catch(() => null) : Promise.resolve(null);
+const within = (p, ms, name) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Object.assign(new Error(name), { name })), ms))]);
+const b64 = s => Uint8Array.from(atob((s + "===".slice((s.length + 3) % 4)).replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+var vapid = null, tpOn = false, tpBusy = false, hsPrompt = null;
+/** 기기마다 따로 켜고 끌 수 있게 기기 이름표를 하나 만들어 둬요 */
+const tpId = () => { let id = ls.get("gj_tp_id"); if (!/^d[a-z0-9]{10}$/.test(id || "")) { id = "d" + [...crypto.getRandomValues(new Uint8Array(10))].map(n => "abcdefghijklmnopqrstuvwxyz0123456789"[n % 36]).join(""); ls.set("gj_tp_id", id); } return id; };
+async function tpSubscribe() {
+  const reg = await within(tSw, 10000, "SW_TIMEOUT"); if (!reg) throw Object.assign(new Error(), { name: "SW_NONE" });
+  if (!vapid) throw Object.assign(new Error(), { name: "NO_KEY" });
+  const sub = await reg.pushManager.getSubscription() || await within(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(vapid) }), 20000, "SUB_TIMEOUT");
+  await within(updateDoc(doc(db, "teachers", myUid), { [`push.${tpId()}`]: { sub: JSON.parse(JSON.stringify(sub)), at: Date.now() } }), 15000, "SAVE_TIMEOUT");
+  return reg;
+}
+/** 켜 둔 기기는 페이지를 열 때마다 알림 주소를 다시 맞춰요 */
+async function syncTp() {
+  const want = tCan && myUid && Notification.permission === "granted" && ls.get("gj_tp") === myUid;
+  if (want && vapid && !tpOn && !tpBusy) { try { await tpSubscribe(); tpOn = true; } catch (e) {} }
+  if (!want) tpOn = false;
+  renderTp();
+}
+function renderTp() {
+  $("hsRow").classList.toggle("hidden", tApp);
+  $("tpState").textContent = tpBusy ? "켜는 중이에요" : tpOn ? "켜져 있어요" : tIOS && !tApp ? "홈 화면에 추가한 아이콘으로 열면 켤 수 있어요" : !tCan ? "이 브라우저는 알림을 지원하지 않아요. 크롬으로 열어 주세요" : Notification.permission === "denied" ? "이 브라우저에서 알림이 차단되어 있어요" : "꺼져 있어요";
+  $("btnTp").textContent = tpOn ? "끄기" : "켜기"; $("btnTp").className = "sm " + (tpOn ? "ghost" : "p"); $("btnTp").disabled = tpBusy;
+}
+async function tpOff() {
+  if (ls.get("gj_tp") !== myUid && !tpOn) return;
+  await within(updateDoc(doc(db, "teachers", myUid), { [`push.${tpId()}`]: deleteField() }), 8000, "SAVE_TIMEOUT");
+  const reg = await tSw, sub = reg && await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe();
+  ls.set("gj_tp", null); tpOn = false;
+}
+/** 로그아웃하면 이 기기로 오던 알림도 꺼요 */
+async function leave() { try { if (myUid) await tpOff(); } catch (e) {} signOut(auth); }
+const hsHelp = () => showDialog("<h2>📱 홈 화면에 추가하기</h2>" + (tIOS ? '<p class="note">사파리의 <b>공유 버튼</b>을 누르고 <b>홈 화면에 추가</b>를 눌러요. 새 아이콘으로 열어 한 번 더 로그인하면 알림도 켤 수 있어요.</p>' : '<p class="note">브라우저의 <b>메뉴 버튼</b>을 누르고 <b>홈 화면에 추가</b>나 <b>앱 설치</b>를 눌러요.</p>'));
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); hsPrompt = e; });
+$("btnHs").onclick = async () => { if (!hsPrompt) return hsHelp(); hsPrompt.prompt(); await hsPrompt.userChoice.catch(() => {}); hsPrompt = null; };
+$("btnTp").onclick = async () => {
+  if (tpBusy) return; say("tpMsg", "");
+  if (tpOn) { try { await tpOff(); } catch (e) { say("tpMsg", "알림을 끄지 못했어요. 잠시 뒤 다시 눌러 주세요"); } return renderTp(); }
+  if (tIOS && !tApp) return hsHelp();
+  if (!tCan) return;
+  tpBusy = true; let step = "권한";
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm === "denied") return showDialog('<h2>차단된 알림 풀기</h2><p class="note">휴대폰 <b>설정 → 애플리케이션</b>에서 쓰는 브라우저의 <b>알림</b>을 켜고, 브라우저 설정의 사이트 알림에서 <b>sasasa0713-pixel.github.io</b>를 허용해 주세요. PC는 주소창 왼쪽 아이콘을 눌러 알림을 허용하면 돼요.</p>');
+    if (perm !== "granted") return say("tpMsg", "알림 허용 창에서 '허용'을 눌러 주세요");
+    renderTp(); step = "등록"; const reg = await tpSubscribe(); ls.set("gj_tp", myUid); tpOn = true;
+    reg.showNotification("알림을 켰어요", { body: "학부모 소식이 있으면 이렇게 알려 드릴게요", icon: "t-icon-192.png", tag: "goodjob-teacher", lang: "ko" }).catch?.(() => {});
+  } catch (e) { say("tpMsg", `알림을 켜지 못했어요 (${step}-${e.code || e.name || "?"})`); }
+  finally { tpBusy = false; renderTp(); }
+};
+renderTp();
 
 // ───────── 새 학부모 피드백 ─────────
 function renderFb() {
