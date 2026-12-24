@@ -352,7 +352,8 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 
 // ───── 알림 ─────
 const canPush = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-const swReady = "serviceWorker" in navigator ? navigator.serviceWorker.register("sw.js").then(() => navigator.serviceWorker.ready).catch(() => null) : Promise.resolve(null);
+const active = reg => reg.active ? reg : new Promise(ok => { const w = reg.installing || reg.waiting; if (!w) return ok(reg); w.addEventListener("statechange", () => { if (w.state === "activated") ok(reg); }); });
+const swReady = "serviceWorker" in navigator ? navigator.serviceWorker.register("sw.js").then(active).catch(() => null) : Promise.resolve(null);
 const okLinks = () => links.filter(l => st[key(l)]?.status === "ok");
 const pushOn = () => canPush && Notification.permission === "granted" && store.get("gj_push", false);
 const b64 = s => Uint8Array.from(atob((s + "===".slice((s.length + 3) % 4)).replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
