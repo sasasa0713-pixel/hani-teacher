@@ -214,8 +214,10 @@ $("linkForm").onsubmit = async e => {
     const l = { cid: jc.classId, sid: jc.studentId };
     const i = links.findIndex(x => key(x) === key(l));
     if (i >= 0) { cur = i; $("code").value = ""; return route(); }
-    if (!(await getDoc(pref(l))).exists())
-      await setDoc(pref(l), { uid, studentId: l.sid, code, label, status: "pending", push: false, createdAt: Date.now() });
+    const old = (await getDoc(pref(l))).data();
+    if (old && old.status !== "ok") await deleteDoc(pref(l)); // 예전에 승인을 기다리던 연결은 새로 만들어요
+    if (!old || old.status !== "ok")
+      await setDoc(pref(l), { uid, studentId: l.sid, code, label, status: "ok", push: false, createdAt: Date.now() });
     links.push(l); store.set("gj_parent_links", links); cur = links.length - 1;
     $("code").value = ""; history.replaceState(null, "", location.pathname);
     watch(l); view = "vFeed"; route();
