@@ -73,6 +73,7 @@ button:disabled{opacity:.5;cursor:default}
 /* 메모 · 우는 도장 */
 .slot{position:relative}
 .slot.cry{border:2px solid #E8821A!important;background:#fff7ef!important;color:#E8821A!important;box-shadow:none!important;font-size:22px}
+.slot.lunch{border-color:#d9b36a;color:#b5892f;font-size:18px}
 .slot .mdot{position:absolute;top:-3px;right:-3px;width:11px;height:11px;border-radius:50%;background:#8a8a90;border:2px solid #fff}
 .msheetbg{position:fixed;inset:0;background:#0006;display:none;z-index:60}
 .msheetbg.on{display:block}
@@ -650,6 +651,7 @@ function openStudent(st) {
     <div class="tt">${SHORT.map((d, i) => `<div><b>${d}</b>
       <select id="tp${i}">${[1,2,3,4,5,6,7,8,9].map(n => `<option ${n === periods[i] ? "selected" : ""}>${n}</option>`).join("")}</select>
       <select id="tl${i}"><option value="0">조퇴 없음</option>${[2,3,4,5,6,7,8,9].map(n => `<option value="${n}" ${n === lv(i) ? "selected" : ""}>${n}교시~</option>`).join("")}</select></div>`).join("")}</div>
+    <label class="row" style="align-items:center;gap:8px;margin:8px 2px 2px;cursor:pointer"><input type="checkbox" id="edLunch" ${st.lunch ? "checked" : ""} style="width:18px;height:18px"><span>🍚 급식 칸 추가 (이 학생만 · 매일 급식 도장·메모)</span></label>
     <button class="p" id="ttSave" style="width:100%">시간표 저장</button>
     <button class="ghost" id="edCode" style="width:100%;margin-top:8px">⌚ 워치·학생폰 연결 코드 만들기</button>
     <button class="danger" id="edDel" style="width:100%;margin-top:8px">🗑 이 학생 삭제</button>`);
@@ -658,7 +660,7 @@ function openStudent(st) {
   $("ttSave").onclick = async () => {
     const p = SHORT.map((_, i) => +$("tp" + i).value);
     const l = SHORT.map((_, i) => { const v = +$("tl" + i).value; return v >= 2 && v <= p[i] ? v : 0; });
-    try { await updateDoc(ref, { periods: p, leave: l }); $("dlg").close(); } catch (e) { alert(authMsg(e)); }
+    try { await updateDoc(ref, { periods: p, leave: l, lunch: $("edLunch").checked }); $("dlg").close(); } catch (e) { alert(authMsg(e)); }
   };
   $("edCode").onclick = async () => { try { const c = await makeCode("student", st.id); showDialog(`<h2>⌚ ${esc(st.name)} 연결 코드</h2><div class="code">${c}</div><p class="note">워치·학생폰 앱을 처음 열면 나오는 칸에 넣어 주세요. 30분 동안 쓸 수 있어요.</p>`); } catch (e) { alert(authMsg(e)); } };
   $("edDel").onclick = async () => {
@@ -712,7 +714,7 @@ function renderStamp() {
   $("stampHead").innerHTML = `<div class="row" style="margin:4px 0 2px;align-items:baseline"><span class="pct-big">${w.pct}%</span><span class="note" style="margin:0">이번 주 달성률 · 교시를 눌러 메모</span></div>`;
   $("stampGrid").innerHTML = [0, 1, 2, 3, 4].map(d => {
     const bits = same ? ((st.days || [])[d] || "") : "";
-    const slots = Array.from({ length: periods[d] }, (_, i) => {
+    let slots = Array.from({ length: periods[d] }, (_, i) => {
       if (isOff(d, i + 1)) return `<div class="slot off"><span>${i + 1}</span><span class="pn">조퇴</span></div>`;
       const note = memo[d + "_" + i];
       const m = (bits[i] && bits[i] !== "0") ? bits[i] : "0";
@@ -721,13 +723,19 @@ function renderStamp() {
       if (note && note.t === "good") return `<div class="slot" data-d="${d}" data-i="${i}">${i + 1}<span class="pn">교시</span><span class="mdot"></span></div>`;
       return `<div class="slot" data-d="${d}" data-i="${i}">${i + 1}<span class="pn">교시</span></div>`;
     }).join("");
+    if (st.lunch) {
+      const lm = same ? ((st.lunchDays || [])[d] || "0") : "0", ln = memo[d + "_L"];
+      if (lm !== "0") { const lk = lookFor(lm); slots += `<div class="slot on" style="color:${hex(lk.color)}" data-d="${d}" data-i="L" title="급식">${iconSvg(lk.icon, 22)}${ln ? '<span class="mdot"></span>' : ''}</div>`; }
+      else if (ln && ln.t === "warn") slots += `<div class="slot cry" data-d="${d}" data-i="L" title="급식">😢</div>`;
+      else slots += `<div class="slot lunch" data-d="${d}" data-i="L">🍚<span class="pn">급식</span>${ln && ln.t === "good" ? '<span class="mdot"></span>' : ''}</div>`;
+    }
     return `<div class="dayrow ${d === today ? "today" : ""}"><div class="dl">${SHORT[d]}</div><div class="slots">${slots}</div></div>`;
   }).join("");
   const staff = Object.values(cls?.staff || {}).sort((a, b) => a.code < b.code ? -1 : 1);
   $("stampWho").innerHTML = `<span class="whochip" style="color:#1b8a4b">👍 칭찬</span><span class="whochip" style="color:#E8821A">😢 주의</span>` + (staff.length ? `<span class="note" style="margin:0 4px 0 6px">도장 주인</span>` + staff.map(s => `<span class="whochip" style="color:${hex(s.color)}">${iconSvg(s.icon, 16)}${esc(s.name)}</span>`).join("") : "");
 }
 $("stampStudent").onchange = () => { stampSid = $("stampStudent").value; renderStamp(); };
-$("stampGrid").onclick = e => { const el = e.target.closest("[data-d]"); if (!el || !stampSid) return; openMemo(stampSid, +el.dataset.d, +el.dataset.i); };
+$("stampGrid").onclick = e => { const el = e.target.closest("[data-d]"); if (!el || !stampSid) return; const i = el.dataset.i === "L" ? "L" : +el.dataset.i; openMemo(stampSid, +el.dataset.d, i); };
 
 // ───────── 교시 메모 (칭찬/주의 · 우는 도장) ─────────
 const GOOD_CHIPS = ["발표를 잘했어요","친구를 도와줬어요","끝까지 해냈어요","바르게 인사했어요","수업에 집중했어요","정리정돈을 잘했어요"];
@@ -737,9 +745,9 @@ let mCur = { sid: null, d: 0, i: 0, type: "good", stamp: true };
 function openMemo(sid, d, i) {
   const st = (students.find(s => s.id === sid)) || {}; const mon = mondayStr(); const same = st.week === mon;
   const memo = same ? (st.memo || {}) : {}; const ex = memo[d + "_" + i];
-  const bits = same ? ((st.days || [])[d] || "") : ""; const stamped = !!(bits[i] && bits[i] !== "0");
+  const stamped = i === "L" ? (same ? ((st.lunchDays || [])[d] || "0") !== "0" : false) : (() => { const bits = same ? ((st.days || [])[d] || "") : ""; return !!(bits[i] && bits[i] !== "0"); })();
   mCur = { sid, d, i, type: ex ? ex.t : "good", stamp: ex ? (ex.t === "good" && stamped) : true };
-  $("mTitle").textContent = `${SH[d]}요일 ${i + 1}교시`;
+  $("mTitle").textContent = i === "L" ? `${SH[d]}요일 급식` : `${SH[d]}요일 ${i + 1}교시`;
   $("mText").value = ex ? (ex.x || "") : "";
   mSetType(mCur.type, true);
   $("mDel").style.display = (ex || stamped) ? "" : "none";
@@ -769,13 +777,14 @@ async function saveMemoTx(sid, d, i, type, text, stampOn, del) {
     const snap = await tx.get(ref); const s = snap.data() || {};
     const { periods } = getPL(s); const mon = mondayStr(); const same = s.week === mon;
     const arr = [0, 1, 2, 3, 4].map(dd => { const bits = same ? ((s.days || [])[dd] || "") : ""; return Array.from({ length: periods[dd] }, (_, k) => (bits[k] && bits[k] !== "0") ? bits[k] : "0"); });
+    const lunchArr = [0, 1, 2, 3, 4].map(dd => { const v = same ? ((s.lunchDays || [])[dd] || "0") : "0"; return (v && v !== "0") ? v : "0"; });
     const memo = same ? Object.assign({}, s.memo || {}) : {};
     const upd = {};
     if (!same) { const rec = storedWeekRec(s); if (rec) upd.hist = (s.hist || []).filter(h => h.w !== rec.w).concat([rec]).sort((a, b) => a.w < b.w ? -1 : 1).slice(-60); }
     const key = d + "_" + i;
-    if (del) { arr[d][i] = "0"; delete memo[key]; }
-    else { arr[d][i] = (type === "good" && stampOn) ? code : "0"; memo[key] = { t: type, x: text, by: code, at: Date.now() }; }
-    upd.week = mon; upd.days = arr.map(a => a.join("")); upd.memo = memo; upd.updatedAt = serverTimestamp();
+    if (del) { if (i === "L") lunchArr[d] = "0"; else arr[d][i] = "0"; delete memo[key]; }
+    else { const mk = (type === "good" && stampOn) ? code : "0"; if (i === "L") lunchArr[d] = mk; else arr[d][i] = mk; memo[key] = { t: type, x: text, by: code, at: Date.now() }; }
+    upd.week = mon; upd.days = arr.map(a => a.join("")); upd.lunchDays = lunchArr; upd.memo = memo; upd.updatedAt = serverTimestamp();
     upd.last = { at: Date.now(), d, i, by: code, t: type };
     tx.update(ref, upd);
   });
