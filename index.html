@@ -74,7 +74,7 @@ button:disabled{opacity:.5;cursor:default}
 .slot{position:relative}
 .slot.cry{border:2px solid #E8821A!important;background:#fff7ef!important;color:#E8821A!important;box-shadow:none!important;font-size:22px}
 .slot.lunch{border-color:#d9b36a;color:#b5892f;font-size:18px}
-.slot .mdot{position:absolute;top:-3px;right:-3px;width:11px;height:11px;border-radius:50%;background:#8a8a90;border:2px solid #fff}
+.slot .bub{position:absolute;top:-7px;right:-7px;width:20px;height:20px;line-height:0}.slot .bub svg{width:20px;height:20px}
 .msheetbg{position:fixed;inset:0;background:#0006;display:none;z-index:60}
 .msheetbg.on{display:block}
 .msheet{position:fixed;left:50%;transform:translateX(-50%) translateY(100%);bottom:0;width:100%;max-width:520px;background:#fff;border-radius:22px 22px 0 0;padding:16px 16px 22px;z-index:61;transition:transform .25s;max-height:92vh;overflow:auto;box-shadow:0 -8px 30px #0003}
@@ -106,6 +106,7 @@ button:disabled{opacity:.5;cursor:default}
 dialog{border:none;border-radius:18px;padding:22px;max-width:520px;width:92%}
 dialog::backdrop{background:rgba(0,0,0,.45)}
 .hidden{display:none!important}
+button{white-space:nowrap;flex-shrink:0}.tabbar button,.seg button,.mseg button{flex-shrink:1}
 </style>
 </head>
 <body>
@@ -218,6 +219,16 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     </div>
 
     <div class="card">
+      <h2>👪 학부모 연결 <small id="parCount"></small></h2>
+      <p class="note">승인한 학부모는 자기 자녀의 도장판과 메모만 볼 수 있어요. 초대는 학생 목록의 '수정'에서 해요.</p>
+      <div class="list" id="parBody"></div>
+      <p class="note" style="margin:14px 0 6px;font-weight:700;color:#111">학부모 알림</p>
+      <div class="row" style="flex-wrap:wrap"><select id="pushMode" style="width:100%" aria-label="알림 방식"><option value="daily">하교할 때 하루 한 번</option><option value="instant">새 메모를 남길 때마다</option><option value="off">보내지 않기</option></select><select id="pushTime" aria-label="알림 시각" style="flex:1;width:auto"></select><button class="p" id="btnPush">저장</button></div>
+      <p class="note" id="pushNote"></p>
+      <div class="msg" id="pushMsg"></div>
+    </div>
+
+    <div class="card">
       <h2>🧒 학생 <small id="stCount"></small></h2>
       <div class="row"><input id="newName" placeholder="이름 또는 별명" maxlength="12"><button class="p" id="btnAdd">등록</button></div>
       <div class="list" id="stBody" style="margin-top:4px"></div>
@@ -236,7 +247,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   </main>
   <nav class="tabbar" id="tabbar">
     <button class="on" data-tab="tabStamp"><span class="ic">✅</span>도장 찍기</button>
-    <button data-tab="tabManage"><span class="ic">⚙️</span>관리</button>
+    <button data-tab="tabManage"><span class="ic">⚙️</span><span>관리<b id="parDot" class="hidden" style="background:#d93025;color:#fff;border-radius:9px;padding:0 6px;margin-left:4px"></b></span></button>
   </nav>
 </div>
 
@@ -252,7 +263,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <textarea id="mText" placeholder="자세히 적기 (선택)"></textarea>
   <div class="mtoggle"><div class="msw on" id="mSw"><i></i></div><span id="mSwLabel">칭찬 도장 찍기</span></div>
   <div class="mrow"><button class="mbtn del" id="mDel">지우기</button><button class="mbtn save" id="mSave">저장</button></div>
-  <p style="text-align:center;color:#8a8a90;font-size:12px;margin-top:9px">저장하면 도장판에 반영되고, 학부모 앱에 소식이 떠요.</p>
+  <p style="text-align:center;color:#8a8a90;font-size:12px;margin-top:9px">저장하면 도장판에 반영되고, 연결된 학부모님께도 보여요.</p>
 </div>
 
 <script type="module">
@@ -423,7 +434,7 @@ $("btnJoinTeacher").onclick = async () => {
   } catch (e) { say("setupMsg", authMsg(e)); }
 };
 
-let subs = [], cid = null, cls = null, students = [], devices = [], myUid = null, ensuring = false, myCode = "1", myClassList = [];
+let subs = [], cid = null, cls = null, students = [], devices = [], parents = [], myUid = null, ensuring = false, myCode = "1", myClassList = [];
 function stopSubs() { subs.forEach(u => u()); subs = []; }
 function show(sec) { ["login", "setup", "picker", "app"].forEach(s => $(s).classList.toggle("hidden", s !== sec)); }
 
@@ -454,10 +465,13 @@ function enterClass(id) {
     cls = s.data(); if (!cls) { $("btnSwitch").click(); return; }
     $("hdrClass").textContent = cls.name || "우리 반"; $("className").value = cls.name || "";
     myCode = cls.staff?.[myUid]?.code || "1";
-    ensureStaff(); renderMyStamp(); renderStamp();
+    ensureStaff(); renderMyStamp(); renderStamp(); renderPushConf(); syncPublic();
   }));
-  subs.push(onSnapshot(query(collection(db, "classes", cid, "students"), orderBy("order")), s => { students = s.docs.map(d => ({ id: d.id, ...d.data() })); renderStudents(); renderDevices(); renderStamp(); }));
+  subs.push(onSnapshot(query(collection(db, "classes", cid, "students"), orderBy("order")), s => { students = s.docs.map(d => ({ id: d.id, ...d.data() })); renderStudents(); renderDevices(); renderParents(); renderStamp(); }));
   subs.push(onSnapshot(collection(db, "classes", cid, "devices"), s => { devices = s.docs.map(d => ({ id: d.id, ...d.data() })); renderDevices(); renderStudents(); }));
+  parents = []; renderParents();
+  subs.push(onSnapshot(collection(db, "classes", cid, "parents"), s => { parents = s.docs.map(d => ({ id: d.id, ...d.data() })); renderParents(); }, () => {}));
+  subs.push(onSnapshot(doc(db, "config", "webpush"), s => { pushReady = s.exists(); renderPushConf(); }, () => {}));
 }
 
 onAuthStateChanged(auth, async user => {
@@ -600,6 +614,59 @@ $("devBody").onclick = async e => {
   } catch (err) { alert(authMsg(err)); }
 };
 
+// ───────── 학부모 연결 · 알림 ─────────
+const PARENT_URL = "https://sasasa0713-pixel.github.io/hani-teacher/parent/";
+let pushReady = false, publicSig = "";
+$("pushTime").innerHTML = Array.from({ length: 42 }, (_, k) => { const m = 720 + k * 10, t = `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; return `<option value="${t}">${t}</option>`; }).join("");
+function renderPushConf() {
+  const p = cls?.parentPush || {};
+  if (!["pushMode", "pushTime"].includes(document.activeElement?.id)) { $("pushMode").value = p.mode || "daily"; $("pushTime").value = p.time || "15:40"; }
+  $("pushTime").classList.toggle("hidden", $("pushMode").value !== "daily");
+  $("pushNote").textContent = pushReady ? "그날 새 메모가 있는 학생의 학부모에게만 보내요. 알림에는 이름과 내용이 나오지 않아요." : "알림 서버를 아직 켜지 않아서 지금은 알림이 가지 않아요. 소식 보기는 바로 쓸 수 있어요.";
+}
+$("pushMode").onchange = () => $("pushTime").classList.toggle("hidden", $("pushMode").value !== "daily");
+$("btnPush").onclick = async () => {
+  try { await updateDoc(doc(db, "classes", cid), { parentPush: { mode: $("pushMode").value, time: $("pushTime").value } }); say("pushMsg", "저장했어요", true); }
+  catch (e) { say("pushMsg", authMsg(e)); }
+};
+// 학부모 화면에 보일 도장 모양(별칭·색·모양만)을 따로 적어 둬요. 비밀번호 정보는 넣지 않아요
+function syncPublic() {
+  const looks = Object.values(cls?.staff || {}).map(s => ({ code: s.code, name: s.name || "선생님", color: s.color, icon: s.icon || "thumb" })).sort((a, b) => a.code < b.code ? -1 : 1);
+  const info = { name: cls?.name || "", looks }, sig = cid + JSON.stringify(info);
+  if (sig === publicSig) return; publicSig = sig;
+  setDoc(doc(db, "classes", cid, "public", "info"), info).catch(() => { publicSig = ""; });
+}
+function renderParents() {
+  const wait = parents.filter(p => p.status !== "ok").length;
+  $("parCount").textContent = parents.length ? `${parents.length - wait}명 연결${wait ? ` · ${wait}명 승인 대기` : ""}` : "";
+  $("parDot").textContent = wait; $("parDot").classList.toggle("hidden", !wait);
+  $("parBody").innerHTML = parents.length ? [...parents].sort((a, b) => (a.status === "ok") - (b.status === "ok")).map(p => `<div class="li">
+    <span class="nm"><b>${esc(students.find(s => s.id === p.studentId)?.name || "(삭제된 학생)")} · ${esc(p.label)}</b><small>${p.status === "ok" ? `연결됨 · 알림 ${p.push ? "켬" : "끔"}` : "승인 대기 · 코드를 전한 분이 맞는지 확인해 주세요"}</small></span>
+    <span class="acts">${p.status === "ok" ? `<button class="sm danger" data-pcut="${p.id}">해지</button>` : `<button class="sm p" data-pok="${p.id}">승인</button><button class="sm ghost" data-pcut="${p.id}">거절</button>`}</span></div>`).join("")
+    : `<p class="note">아직 연결된 학부모가 없어요</p>`;
+}
+$("parBody").onclick = async e => {
+  const ok = e.target.dataset.pok, cut = e.target.dataset.pcut;
+  try {
+    if (ok) await updateDoc(doc(db, "classes", cid, "parents", ok), { status: "ok" });
+    if (cut && confirm("이 학부모의 연결을 끊을까요? 더는 소식을 볼 수 없어요.")) await deleteDoc(doc(db, "classes", cid, "parents", cut));
+  } catch (err) { alert(authMsg(err)); }
+};
+// 학부모 초대 코드: 8자리, 7일 동안 사용 (연결한 뒤에도 승인이 필요해요)
+async function inviteParent(st) {
+  const A = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  const code = [...crypto.getRandomValues(new Uint32Array(8))].map(n => A[n % A.length]).join("");
+  await setDoc(doc(db, "joinCodes", code), { classId: cid, type: "parent", studentId: st.id, owner: auth.currentUser.uid, expiresAt: Date.now() + 7 * 86400000 });
+  const url = `${PARENT_URL}?code=${code}`;
+  const text = `[참 잘했어요!] 우리 아이 소식 페이지예요.\n${url}\n연결 코드: ${code} (7일 동안 사용)\n코드를 넣으면 선생님 승인 뒤에 볼 수 있어요.`;
+  showDialog(`<h2>👪 ${esc(st.name)} 학부모 초대</h2><div class="code" style="font-size:30px;letter-spacing:3px">${code}</div>
+    <p class="note">7일 동안 쓸 수 있고, 엄마와 아빠가 같은 코드를 써도 돼요. 코드를 넣으면 '학부모 연결'에 승인 대기로 들어와요.</p>
+    <button class="p" id="invShare" style="width:100%">초대 메시지 보내기</button><button class="ghost" id="invCopy" style="width:100%;margin-top:8px">초대 메시지 복사</button>`);
+  if (!navigator.share) $("invShare").classList.add("hidden");
+  $("invShare").onclick = () => navigator.share({ text }).catch(() => {});
+  $("invCopy").onclick = async () => { try { await navigator.clipboard.writeText(text); $("invCopy").textContent = "복사했어요"; } catch (e) { alert(text); } };
+}
+
 // ───────── 학생 ─────────
 function getPL(st) {
   const periods = Array.isArray(st.periods) && st.periods.length === 5 ? st.periods : [6, 7, 6, 7, 6];
@@ -653,6 +720,7 @@ function openStudent(st) {
       <select id="tl${i}"><option value="0">조퇴 없음</option>${[2,3,4,5,6,7,8,9].map(n => `<option value="${n}" ${n === lv(i) ? "selected" : ""}>${n}교시~</option>`).join("")}</select></div>`).join("")}</div>
     <label class="row" style="align-items:center;gap:8px;margin:8px 2px 2px;cursor:pointer"><input type="checkbox" id="edLunch" ${st.lunch ? "checked" : ""} style="width:18px;height:18px"><span>🍚 급식 칸 추가 (이 학생만 · 매일 급식 도장·메모)</span></label>
     <button class="p" id="ttSave" style="width:100%">시간표 저장</button>
+    <button class="ghost" id="edParent" style="width:100%;margin-top:8px">👪 학부모 초대하기</button>
     <button class="ghost" id="edCode" style="width:100%;margin-top:8px">⌚ 워치·학생폰 연결 코드 만들기</button>
     <button class="danger" id="edDel" style="width:100%;margin-top:8px">🗑 이 학생 삭제</button>`);
   const ref = doc(db, "classes", cid, "students", st.id);
@@ -662,14 +730,18 @@ function openStudent(st) {
     const l = SHORT.map((_, i) => { const v = +$("tl" + i).value; return v >= 2 && v <= p[i] ? v : 0; });
     try { await updateDoc(ref, { periods: p, leave: l, lunch: $("edLunch").checked }); $("dlg").close(); } catch (e) { alert(authMsg(e)); }
   };
+  $("edParent").onclick = async () => { try { await inviteParent(st); } catch (e) { alert(authMsg(e)); } };
   $("edCode").onclick = async () => { try { const c = await makeCode("student", st.id); showDialog(`<h2>⌚ ${esc(st.name)} 연결 코드</h2><div class="code">${c}</div><p class="note">워치·학생폰 앱을 처음 열면 나오는 칸에 넣어 주세요. 30분 동안 쓸 수 있어요.</p>`); } catch (e) { alert(authMsg(e)); } };
   $("edDel").onclick = async () => {
     if (!confirm(`${st.name} 학생과 도장 기록, 연결된 기기를 모두 지울까요? 되돌릴 수 없어요.`)) return;
-    try { const b = writeBatch(db); devices.filter(d => d.studentId === st.id).forEach(d => b.delete(doc(db, "classes", cid, "devices", d.id))); b.delete(ref); await b.commit(); $("dlg").close(); } catch (e) { alert(authMsg(e)); }
+    try { const b = writeBatch(db); devices.filter(d => d.studentId === st.id).forEach(d => b.delete(doc(db, "classes", cid, "devices", d.id))); parents.filter(p => p.studentId === st.id).forEach(p => b.delete(doc(db, "classes", cid, "parents", p.id))); b.delete(ref); await b.commit(); $("dlg").close(); } catch (e) { alert(authMsg(e)); }
   };
 }
 
 // ───────── 웹에서 도장 찍기 ─────────
+// 문구가 있는 칸: 도장 오른쪽 위에 말풍선
+const BUB = '<span class="bub" title="메모 있음"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-7l-5.5 4.5V17H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z" fill="#2f6fed" stroke="#fff" stroke-width="1.6"/><path d="M7 8.3h10M7 11.8h6" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/></svg></span>';
+const bub = n => n && n.x ? BUB : "";
 function lookFor(code) {
   const st = Object.values(cls?.staff || {}).find(s => s.code === code);
   return st ? { color: st.color, icon: st.icon, name: st.name } : { color: STAMP_COLORS[0], icon: "thumb", name: "" };
@@ -718,17 +790,17 @@ function renderStamp() {
       if (isOff(d, i + 1)) return `<div class="slot off"><span>${i + 1}</span><span class="pn">조퇴</span></div>`;
       const note = memo[d + "_" + i];
       const m = (bits[i] && bits[i] !== "0") ? bits[i] : "0";
-      if (m !== "0") { const lk = lookFor(m); return `<div class="slot on" style="color:${hex(lk.color)}" data-d="${d}" data-i="${i}">${iconSvg(lk.icon, 22)}${note ? '<span class="mdot"></span>' : ''}</div>`; }
-      if (note && note.t === "warn") return `<div class="slot cry" data-d="${d}" data-i="${i}">😢</div>`;
-      if (note && note.t === "good") return `<div class="slot" data-d="${d}" data-i="${i}">${i + 1}<span class="pn">교시</span><span class="mdot"></span></div>`;
+      if (m !== "0") { const lk = lookFor(m); return `<div class="slot on" style="color:${hex(lk.color)}" data-d="${d}" data-i="${i}">${iconSvg(lk.icon, 22)}${bub(note)}</div>`; }
+      if (note && note.t === "warn") return `<div class="slot cry" data-d="${d}" data-i="${i}">😢${bub(note)}</div>`;
+      if (note && note.t === "good") return `<div class="slot" data-d="${d}" data-i="${i}">${i + 1}<span class="pn">교시</span>${BUB}</div>`;
       return `<div class="slot" data-d="${d}" data-i="${i}">${i + 1}<span class="pn">교시</span></div>`;
     });
     if (st.lunch) {
-      const lm = same ? ((st.lunchDays || [])[d] || "0") : "0", ln = memo[d + "_L"];
+      const lm = same && (st.lunchWeek || mon) === mon ? ((st.lunchDays || [])[d] || "0") : "0", ln = memo[d + "_L"];
       let lhtml;
-      if (lm !== "0") { const lk = lookFor(lm); lhtml = `<div class="slot on" style="color:${hex(lk.color)}" data-d="${d}" data-i="L" title="급식">${iconSvg(lk.icon, 22)}${ln ? '<span class="mdot"></span>' : ''}</div>`; }
-      else if (ln && ln.t === "warn") lhtml = `<div class="slot cry" data-d="${d}" data-i="L" title="급식">😢</div>`;
-      else lhtml = `<div class="slot lunch" data-d="${d}" data-i="L">🍚<span class="pn">급식</span>${ln && ln.t === "good" ? '<span class="mdot"></span>' : ''}</div>`;
+      if (lm !== "0") { const lk = lookFor(lm); lhtml = `<div class="slot on" style="color:${hex(lk.color)}" data-d="${d}" data-i="L" title="급식">${iconSvg(lk.icon, 22)}${bub(ln)}</div>`; }
+      else if (ln && ln.t === "warn") lhtml = `<div class="slot cry" data-d="${d}" data-i="L" title="급식">😢${bub(ln)}</div>`;
+      else lhtml = `<div class="slot lunch" data-d="${d}" data-i="L">🍚<span class="pn">급식</span>${ln?.t === "good" ? BUB : ""}</div>`;
       cells.splice(Math.min(4, cells.length), 0, lhtml);
     }
     const slots = cells.join("");
@@ -748,7 +820,7 @@ let mCur = { sid: null, d: 0, i: 0, type: "good", stamp: true };
 function openMemo(sid, d, i) {
   const st = (students.find(s => s.id === sid)) || {}; const mon = mondayStr(); const same = st.week === mon;
   const memo = same ? (st.memo || {}) : {}; const ex = memo[d + "_" + i];
-  const stamped = i === "L" ? (same ? ((st.lunchDays || [])[d] || "0") !== "0" : false) : (() => { const bits = same ? ((st.days || [])[d] || "") : ""; return !!(bits[i] && bits[i] !== "0"); })();
+  const stamped = i === "L" ? (same && (st.lunchWeek || mon) === mon ? ((st.lunchDays || [])[d] || "0") !== "0" : false) : (() => { const bits = same ? ((st.days || [])[d] || "") : ""; return !!(bits[i] && bits[i] !== "0"); })();
   mCur = { sid, d, i, type: ex ? ex.t : "good", stamp: ex ? (ex.t === "good" && stamped) : true };
   $("mTitle").textContent = i === "L" ? `${SH[d]}요일 급식` : `${SH[d]}요일 ${i + 1}교시`;
   $("mText").value = ex ? (ex.x || "") : "";
@@ -780,16 +852,20 @@ async function saveMemoTx(sid, d, i, type, text, stampOn, del) {
     const snap = await tx.get(ref); const s = snap.data() || {};
     const { periods } = getPL(s); const mon = mondayStr(); const same = s.week === mon;
     const arr = [0, 1, 2, 3, 4].map(dd => { const bits = same ? ((s.days || [])[dd] || "") : ""; return Array.from({ length: periods[dd] }, (_, k) => (bits[k] && bits[k] !== "0") ? bits[k] : "0"); });
-    const lunchArr = [0, 1, 2, 3, 4].map(dd => { const v = same ? ((s.lunchDays || [])[dd] || "0") : "0"; return (v && v !== "0") ? v : "0"; });
+    const lunchArr = [0, 1, 2, 3, 4].map(dd => { const v = same && (s.lunchWeek || mon) === mon ? ((s.lunchDays || [])[dd] || "0") : "0"; return (v && v !== "0") ? v : "0"; });
     const memo = same ? Object.assign({}, s.memo || {}) : {};
     const upd = {};
     if (!same) { const rec = storedWeekRec(s); if (rec) upd.hist = (s.hist || []).filter(h => h.w !== rec.w).concat([rec]).sort((a, b) => a.w < b.w ? -1 : 1).slice(-60); }
     const key = d + "_" + i;
     if (del) { if (i === "L") lunchArr[d] = "0"; else arr[d][i] = "0"; delete memo[key]; }
     else { const mk = (type === "good" && stampOn) ? code : "0"; if (i === "L") lunchArr[d] = mk; else arr[d][i] = mk; memo[key] = { t: type, x: text, by: code, at: Date.now() }; }
-    upd.week = mon; upd.days = arr.map(a => a.join("")); upd.lunchDays = lunchArr; upd.memo = memo; upd.updatedAt = serverTimestamp();
+    upd.week = mon; upd.days = arr.map(a => a.join("")); upd.lunchDays = lunchArr; upd.lunchWeek = mon; upd.memo = memo; upd.updatedAt = serverTimestamp();
     upd.last = { at: Date.now(), d, i, by: code, t: type };
     tx.update(ref, upd);
+    // 학부모용 보관함: 주가 바뀌어도 지난 소식을 볼 수 있게 따로 남겨요
+    const nref = doc(db, "classes", cid, "students", sid, "notes", mon + "_" + key);
+    if (del) tx.delete(nref);
+    else tx.set(nref, { week: mon, d, i, t: type, x: text, by: code, byName: Object.values(cls?.staff || {}).find(p => p.code === code)?.name || "선생님", at: Date.now() });
   });
 }
 </script>
