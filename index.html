@@ -117,6 +117,10 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 button{white-space:nowrap;flex-shrink:0}.tabbar button,.seg button,.mseg button{flex-shrink:1}
 .fbub{position:absolute;top:-7px;left:-7px;width:20px;height:20px;line-height:0}.fbub svg{width:20px;height:20px}
 .fbbox{background:#e8f7ee;border-left:4px solid #15944a;border-radius:10px;padding:10px 12px;margin:0 0 10px;font-size:15px;line-height:1.5;color:#111;white-space:pre-wrap;overflow-wrap:anywhere}.fbbox b{display:block;font-size:12.5px;color:#0f7a3b;margin-bottom:2px}
+.wknav{display:flex;align-items:center;gap:6px;margin:4px 0 8px}.wknav select{flex:1;min-width:0;width:auto;height:44px;border:1px solid #d5d5db;border-radius:12px;background:#fff;font:inherit;font-size:15px;font-weight:700;padding:0 10px;color:#111}
+.wknav button{width:44px;height:44px;min-height:0;padding:0;border:none;border-radius:12px;background:#ececf0;color:#111;font-size:22px;font-weight:700;flex:none;cursor:pointer}.wknav button:disabled{opacity:.35;cursor:default}
+.wkbar{display:flex;align-items:center;gap:10px;margin:10px 0;font-size:15px}.wkbar i{flex:1;height:14px;border-radius:7px;background:#ececf0;overflow:hidden}.wkbar i::before{content:"";display:block;height:100%;width:var(--w);background:#34a853;border-radius:7px}.wkbar b{width:44px;text-align:right}
+.wkmemo{display:flex;gap:9px;padding:10px 4px;border-top:1px solid #ededf1;border-radius:8px;font-size:15px;line-height:1.5;overflow-wrap:anywhere}.wkmemo>span{width:32px;height:32px;border-radius:9px;flex:none;display:flex;align-items:center;justify-content:center;background:#e7f7ec}.wkmemo.warn>span{background:#fff0dc}.wkmemo>div{flex:1;min-width:0}.wkmemo small{display:block;color:#6e6e76;font-size:13px}.wkmemo.flash{background:#fff6cf}
 </style>
 </head>
 <body>
@@ -187,6 +191,7 @@ button{white-space:nowrap;flex-shrink:0}.tabbar button,.seg button,.mseg button{
         <div id="stampHead"></div>
         <div class="daywrap" id="stampGrid"></div>
         <div class="who" id="stampWho"></div>
+        <div id="stampPast"></div>
         <div class="msg" id="stampMsg"></div>
       </div>
     </div>
@@ -843,12 +848,54 @@ function openStudent(st) {
 
 // ───────── 웹에서 도장 찍기 ─────────
 // 문구가 있는 칸: 도장 오른쪽 위에 말풍선
+// ───── 지난 도장판 ─────
+const WK_DAY = ["월", "화", "수", "목", "금"];
+/** 볼 수 있는 주: 이번 주 + 보관된 주 + 달성률만 남은 주 (새 주가 먼저) */
+function weekList(st, now) {
+  const s = new Set([now, ...Object.keys(st.weeks || {}), ...(st.hist || []).map(h => h.w)]);
+  if (st.week) s.add(st.week);
+  return [...s].filter(w => /^\d{4}-\d\d-\d\d$/.test(w) && w <= now).sort().reverse();
+}
+/** 고른 주의 도장판을 학생 정보 모양으로 만들어요. 칸 기록이 없는 주는 sum(달성률만)으로 알려줘요 */
+function weekView(st, w, notes) {
+  const memo = Object.assign({}, st.week === w ? st.memo : {}, Object.fromEntries((notes || []).filter(n => n.week === w).map(n => [n.d + "_" + n.i, n])));
+  if (st.week === w) return { ...st, memo };
+  const a = st.weeks?.[w];
+  if (a) return { ...st, week: w, days: a.d, lunchDays: a.l, lunchWeek: w, lunch: !!a.u, periods: a.p, leave: a.v, memo };
+  return { ...st, week: w, days: [], lunchDays: [], lunchWeek: w, memo, sum: (st.hist || []).find(h => h.w === w) || { p: 0, d: [] } };
+}
+const wkRange = w => { const a = new Date(w + "T00:00:00"), b = new Date(a); b.setDate(b.getDate() + 4); return `${a.getMonth() + 1}월 ${a.getDate()}일 ~ ${b.getMonth() + 1}월 ${b.getDate()}일`; };
+function weekNav(list, w, now) {
+  const k = list.indexOf(w), y = now.slice(0, 4);
+  return `<div class="wknav"><button type="button" data-wk="${list[k + 1] || ""}" aria-label="이전 주" ${k + 1 < list.length ? "" : "disabled"}>‹</button><select data-wksel aria-label="볼 주 고르기">${list.map(x => `<option value="${x}" ${x === w ? "selected" : ""}>${x === now ? "이번 주 · " : x.slice(0, 4) !== y ? x.slice(0, 4) + "년 " : ""}${wkRange(x)}</option>`).join("")}</select><button type="button" data-wk="${list[k - 1] || ""}" aria-label="다음 주" ${k > 0 ? "" : "disabled"}>›</button></div>`;
+}
+const weekBars = v => `<p style="font-size:14px;color:#6e6e76;margin:6px 0">이 주는 칸별 도장 기록이 남아 있지 않아 요일별 달성률만 보여요.</p>` + WK_DAY.map((n, d) => { const p = Math.max(0, Math.min(100, +(v.sum.d || [])[d] || 0)); return `<div class="wkbar"><span>${n}</span><i style="--w:${p}%"></i><b>${p}%</b></div>`; }).join("");
+const memoSort = memo => Object.entries(memo).map(([k, n]) => { const [d, i] = k.split("_"); return { ...n, k, d: +d, i: i === "L" ? "L" : +i }; }).sort((a, b) => a.d - b.d || (a.i === "L" ? 3.5 : a.i) - (b.i === "L" ? 3.5 : b.i));
+let viewWeek = null; const weekNotes = {};
+/** 고른 주의 메모를 보관함에서 한 번 읽어 와요 */
+function needNotes(sid, w, done) {
+  const k = sid + "/" + w; if (weekNotes[k]) return weekNotes[k];
+  weekNotes[k] = [];
+  getDocs(query(collection(db, "classes", cid, "students", sid, "notes"), where("week", "==", w))).then(q => { weekNotes[k] = q.docs.map(d => d.data()); if (weekNotes[k].length) done(); }).catch(() => { delete weekNotes[k]; });
+  return weekNotes[k];
+}
+/** 지난주 메모 목록 (보기 전용, 학부모 피드백 포함) */
+function pastMemos(sid, w, memo) {
+  const ms = memoSort(memo);
+  return `<p class="note" style="margin:12px 0 6px;font-weight:700">${ms.length ? "이 주의 메모" : "이 주에는 남긴 메모가 없어요"}</p>` + ms.map(n => `<div class="wkmemo ${n.t === "warn" ? "warn" : ""}" data-mk="${n.k}"><span>${n.t === "warn" ? "😢" : "👍"}</span><div><small>${WK_DAY[n.d]}요일 ${n.i === "L" ? "급식" : n.i + 1 + "교시"}${n.byName ? " · " + esc(n.byName) : ""}</small>${esc(n.x || (n.t === "warn" ? "주의가 필요했어요." : "칭찬 도장을 받았어요."))}${fbOf(sid, n.d, n.i, w).map(f => `<div class="fbbox" style="margin:6px 0 0"><b>💬 학부모 피드백 · ${esc(f.label)}</b>${esc(f.x)}</div>`).join("")}</div></div>`).join("");
+}
+/** 지난 칸을 누르면 아래 목록에서 그 메모를 찾아 보여줘요 */
+function flashMemo(box, d, i) { const el = $(box).querySelector(`[data-mk="${d}_${i}"]`); if (!el) return; el.scrollIntoView({ block: "center", behavior: "smooth" }); el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1600); }
+function onWeekPick(box, go) {
+  $(box).addEventListener("click", e => { const b = e.target.closest("[data-wk]"); if (b?.dataset.wk) go(b.dataset.wk); });
+  $(box).addEventListener("change", e => { if (e.target.matches("[data-wksel]")) go(e.target.value); });
+}
 // 학부모 피드백: 초록 말풍선 (파란 말풍선의 반대쪽, 왼쪽 위)
 const FBUB = '<span class="fbub" title="학부모 피드백"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-2v4.5L11.500 17H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z" fill="#15944a" stroke="#fff" stroke-width="1.6"/><path d="M7 8.3h10M7 11.8h6" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/></svg></span>';
 let feedback = [];
-const fbOf = (sid, d, i) => feedback.filter(f => f.studentId === sid && f.key === `${mondayStr()}_${d}_${i}`);
-function paintFb(grid, sid) {
-  const pre = mondayStr() + "_";
+const fbOf = (sid, d, i, w = mondayStr()) => feedback.filter(f => f.studentId === sid && f.key === `${w}_${d}_${i}`);
+function paintFb(grid, sid, w = mondayStr()) {
+  const pre = w + "_";
   new Set(feedback.filter(f => f.studentId === sid && String(f.key).startsWith(pre)).map(f => f.key.slice(pre.length))).forEach(k => {
     const [d, i] = k.split("_"); const el = $(grid).querySelector(`[data-d="${+d}"][data-i="${i === "L" ? "L" : +i}"]`);
     if (el) el.insertAdjacentHTML("beforeend", FBUB);
@@ -897,16 +944,19 @@ let stampSid = null;
 function renderStamp() {
   const sel = $("stampStudent"), prev = stampSid || sel.value;
   sel.innerHTML = students.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("");
-  if (!students.length) { stampSid = null; $("stampGrid").innerHTML = `<p class="note">학생을 먼저 등록해 주세요 (관리 탭).</p>`; $("stampHead").innerHTML = ""; $("stampWho").innerHTML = ""; return; }
+  if (!students.length) { stampSid = null; $("stampGrid").innerHTML = `<p class="note">학생을 먼저 등록해 주세요 (관리 탭).</p>`; $("stampHead").innerHTML = $("stampPast").innerHTML = ""; $("stampWho").innerHTML = ""; return; }
   stampSid = students.some(s => s.id === prev) ? prev : students[0].id;
   sel.value = stampSid;
-  const st = students.find(s => s.id === stampSid); if (!st) return;
-  const mon = mondayStr(), same = st.week === mon, { periods, lv, isOff } = getPL(st);
+  const raw = students.find(s => s.id === stampSid); if (!raw) return;
+  const now = mondayStr(), weeks = weekList(raw, now); if (!weeks.includes(viewWeek) || viewWeek === now) viewWeek = null;
+  const past = !!viewWeek, mon = viewWeek || now, st = past ? weekView(raw, mon, needNotes(stampSid, mon, renderStamp)) : raw;
+  const same = st.week === mon, { periods, lv, isOff } = getPL(st);
   const memo = same ? (st.memo || {}) : {};
-  const today = (new Date().getDay() + 6) % 7;
-  const w = weekStats(st, mon);
-  $("stampHead").innerHTML = `<div class="row" style="margin:4px 0 2px;align-items:baseline"><span class="pct-big">${w.pct}%</span><span class="note" style="margin:0">이번 주 달성률 · 교시를 눌러 메모</span></div>`;
-  $("stampGrid").innerHTML = [0, 1, 2, 3, 4].map(d => {
+  const today = past ? -1 : (new Date().getDay() + 6) % 7;
+  const w = st.sum ? { pct: st.sum.p } : weekStats(st, mon);
+  $("stampHead").innerHTML = weekNav(weeks, mon, now) + `<div class="row" style="margin:4px 0 2px;align-items:baseline"><span class="pct-big">${w.pct}%</span><span class="note" style="margin:0">${past ? "이 주의 달성률 · 보기만 할 수 있어요" : "이번 주 달성률 · 교시를 눌러 메모"}</span></div>`;
+  $("stampPast").innerHTML = past ? pastMemos(stampSid, mon, st.memo || {}) : "";
+  $("stampGrid").innerHTML = st.sum ? weekBars(st) : [0, 1, 2, 3, 4].map(d => {
     const bits = same ? ((st.days || [])[d] || "") : "";
     const cells = Array.from({ length: periods[d] }, (_, i) => {
       if (isOff(d, i + 1)) return `<div class="slot off"><span>${i + 1}</span><span class="pn">조퇴</span></div>`;
@@ -928,12 +978,13 @@ function renderStamp() {
     const slots = cells.join("");
     return `<div class="dayrow ${d === today ? "today" : ""}"><div class="dl">${SHORT[d]}</div><div class="slots">${slots}</div></div>`;
   }).join("");
-  paintFb("stampGrid", stampSid);
+  if (!st.sum) paintFb("stampGrid", stampSid, mon);
   const staff = Object.values(cls?.staff || {}).sort((a, b) => a.code < b.code ? -1 : 1);
   $("stampWho").innerHTML = `<span class="whochip" style="color:#1b8a4b">👍 칭찬</span><span class="whochip" style="color:#E8821A">😢 주의</span>` + (staff.length ? `<span class="note" style="margin:0 4px 0 6px">도장 주인</span>` + staff.map(s => `<span class="whochip" style="color:${hex(s.color)}">${iconSvg(s.icon, 16)}${esc(s.name)}</span>`).join("") : "");
 }
+onWeekPick("stampHead", w => { viewWeek = w; renderStamp(); });
 $("stampStudent").onchange = () => { stampSid = $("stampStudent").value; renderStamp(); };
-$("stampGrid").onclick = e => { const el = e.target.closest("[data-d]"); if (!el || !stampSid) return; const i = el.dataset.i === "L" ? "L" : +el.dataset.i; openMemo(stampSid, +el.dataset.d, i); };
+$("stampGrid").onclick = e => { const el = e.target.closest("[data-d]"); if (!el || !stampSid) return; const i = el.dataset.i === "L" ? "L" : +el.dataset.i; if (viewWeek) return flashMemo("stampPast", el.dataset.d, i); openMemo(stampSid, +el.dataset.d, i); };
 
 // ───────── 교시 메모 (칭찬/주의 · 우는 도장) ─────────
 const GOOD_CHIPS = ["발표를 잘했어요","친구를 도와줬어요","끝까지 해냈어요","바르게 인사했어요","수업에 집중했어요","정리정돈을 잘했어요"];
