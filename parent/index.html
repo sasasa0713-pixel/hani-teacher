@@ -75,6 +75,11 @@ dialog{border:none;border-radius:18px;padding:20px;width:calc(100% - 32px);max-w
 .fbbox{background:#e8f7ee;border-left:4px solid #15944a;border-radius:10px;padding:10px 12px;margin:0 0 10px;font-size:15px;line-height:1.5;color:#111;white-space:pre-wrap;overflow-wrap:anywhere}.fbbox b{display:block;font-size:12.5px;color:#0f7a3b;margin-bottom:2px}
 .fbbtn{min-height:44px;margin-top:8px;padding:0 14px;font-size:14px;background:#e8f7ee;color:#0f7a3b}
 #fbText{width:100%;min-height:92px;border:1.5px solid #c4c4cb;border-radius:12px;padding:12px;font:inherit;font-size:16px;resize:vertical;box-sizing:border-box}
+.wknav{display:flex;align-items:center;gap:6px;margin:4px 0 8px}.wknav select{flex:1;min-width:0;width:auto;height:44px;border:1px solid #d5d5db;border-radius:12px;background:#fff;font:inherit;font-size:15px;font-weight:700;padding:0 10px;color:#111}
+.wknav button{width:44px;height:44px;min-height:0;padding:0;border:none;border-radius:12px;background:#ececf0;color:#111;font-size:22px;font-weight:700;flex:none;cursor:pointer}.wknav button:disabled{opacity:.35;cursor:default}
+.wkbar{display:flex;align-items:center;gap:10px;margin:10px 0;font-size:15px}.wkbar i{flex:1;height:14px;border-radius:7px;background:#ececf0;overflow:hidden}.wkbar i::before{content:"";display:block;height:100%;width:var(--w);background:#34a853;border-radius:7px}.wkbar b{width:44px;text-align:right}
+.wkmemo{display:flex;gap:9px;padding:10px 4px;border-top:1px solid #ededf1;border-radius:8px;font-size:15px;line-height:1.5;overflow-wrap:anywhere}.wkmemo>span{width:32px;height:32px;border-radius:9px;flex:none;display:flex;align-items:center;justify-content:center;background:#e7f7ec}.wkmemo.warn>span{background:#fff0dc}.wkmemo>div{flex:1;min-width:0}.wkmemo small{display:block;color:#6e6e76;font-size:13px}.wkmemo.flash{background:#fff6cf}
+button.hist{width:100%;min-height:46px;align-items:center;background:none;border-radius:0;padding:9px 0;font-weight:400;color:inherit}
 </style>
 </head>
 <body>
@@ -146,7 +151,7 @@ dialog{border:none;border-radius:18px;padding:20px;width:calc(100% - 32px);max-w
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, orderBy, limit, where, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, getDocs, orderBy, limit, where, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 // 교사 로그인과 섞이지 않도록 이름을 따로 둬요 (같은 브라우저에서 교사 페이지를 써도 서로 영향이 없어요)
 const app = initializeApp({ apiKey: "AIzaSyC0rbFrct_9AgaVffxxcqitqJCJufRS9_Q", authDomain: "hani-praise.firebaseapp.com", projectId: "hani-praise" }, "parent");
 const auth = getAuth(app), db = getFirestore(app);
@@ -289,10 +294,40 @@ function renderFeed(l, s) {
   }).join("") : `<p class="note">아직 도착한 소식이 없어요. 선생님이 소식을 남기면 여기에 보여요.</p>`;
   if (list.length && document.visibilityState === "visible" && view === "vFeed") store.set("gj_seen_" + k, list[0].at);
 }
+// ───── 지난 도장판 ─────
+const WK_DAY = ["월", "화", "수", "목", "금"];
+/** 볼 수 있는 주: 이번 주 + 보관된 주 + 달성률만 남은 주 (새 주가 먼저) */
+function weekList(st, now) {
+  const s = new Set([now, ...Object.keys(st.weeks || {}), ...(st.hist || []).map(h => h.w)]);
+  if (st.week) s.add(st.week);
+  return [...s].filter(w => /^\d{4}-\d\d-\d\d$/.test(w) && w <= now).sort().reverse();
+}
+/** 고른 주의 도장판을 학생 정보 모양으로 만들어요. 칸 기록이 없는 주는 sum(달성률만)으로 알려줘요 */
+function weekView(st, w, notes) {
+  const memo = Object.assign({}, st.week === w ? st.memo : {}, Object.fromEntries((notes || []).filter(n => n.week === w).map(n => [n.d + "_" + n.i, n])));
+  if (st.week === w) return { ...st, memo };
+  const a = st.weeks?.[w];
+  if (a) return { ...st, week: w, days: a.d, lunchDays: a.l, lunchWeek: w, lunch: !!a.u, periods: a.p, leave: a.v, memo };
+  return { ...st, week: w, days: [], lunchDays: [], lunchWeek: w, memo, sum: (st.hist || []).find(h => h.w === w) || { p: 0, d: [] } };
+}
+const wkRange = w => { const a = new Date(w + "T00:00:00"), b = new Date(a); b.setDate(b.getDate() + 4); return `${a.getMonth() + 1}월 ${a.getDate()}일 ~ ${b.getMonth() + 1}월 ${b.getDate()}일`; };
+function weekNav(list, w, now) {
+  const k = list.indexOf(w), y = now.slice(0, 4);
+  return `<div class="wknav"><button type="button" data-wk="${list[k + 1] || ""}" aria-label="이전 주" ${k + 1 < list.length ? "" : "disabled"}>‹</button><select data-wksel aria-label="볼 주 고르기">${list.map(x => `<option value="${x}" ${x === w ? "selected" : ""}>${x === now ? "이번 주 · " : x.slice(0, 4) !== y ? x.slice(0, 4) + "년 " : ""}${wkRange(x)}</option>`).join("")}</select><button type="button" data-wk="${list[k - 1] || ""}" aria-label="다음 주" ${k > 0 ? "" : "disabled"}>›</button></div>`;
+}
+const weekBars = v => `<p style="font-size:14px;color:#6e6e76;margin:6px 0">이 주는 칸별 도장 기록이 남아 있지 않아 요일별 달성률만 보여요.</p>` + WK_DAY.map((n, d) => { const p = Math.max(0, Math.min(100, +(v.sum.d || [])[d] || 0)); return `<div class="wkbar"><span>${n}</span><i style="--w:${p}%"></i><b>${p}%</b></div>`; }).join("");
+const memoSort = memo => Object.entries(memo).map(([k, n]) => { const [d, i] = k.split("_"); return { ...n, k, d: +d, i: i === "L" ? "L" : +i }; }).sort((a, b) => a.d - b.d || (a.i === "L" ? 3.5 : a.i) - (b.i === "L" ? 3.5 : b.i));
+let viewWeek = null;
+function needNotes(l, s, w) {
+  s.wn ??= {}; if (s.wn[w]) return s.wn[w]; s.wn[w] = [];
+  getDocs(query(collection(db, "classes", l.cid, "students", l.sid, "notes"), where("week", "==", w))).then(q => { s.wn[w] = q.docs.map(n => ({ id: n.id, ...n.data() })); render(); }).catch(() => { delete s.wn[w]; });
+  return s.wn[w];
+}
 function renderBoard(s) {
-  const t = s.stu, mon = monday(), same = t.week === mon;
+  const raw = s.stu, now = monday(), weeks = weekList(raw, now); if (!weeks.includes(viewWeek) || viewWeek === now) viewWeek = null;
+  const past = !!viewWeek, mon = viewWeek || now, t = past ? weekView(raw, mon, needNotes(links[cur], s, mon)) : raw, same = t.week === mon;
   const per = Array.isArray(t.periods) && t.periods.length === 5 ? t.periods : [6, 7, 6, 7, 6], lea = Array.isArray(t.leave) && t.leave.length === 5 ? t.leave : [0, 0, 0, 0, 0];
-  const lv = d => lea[d] >= 2 && lea[d] <= per[d] ? lea[d] : 0, memo = same ? t.memo || {} : {}, today = (new Date().getDay() + 6) % 7;
+  const lv = d => lea[d] >= 2 && lea[d] <= per[d] ? lea[d] : 0, memo = same ? t.memo || {} : {}, today = past ? -1 : (new Date().getDay() + 6) % 7;
   let got = 0, tot = 0;
   const cell = (d, i, m, empty) => {
     const n = memo[d + "_" + i], nm = `${DAY[d]}요일 ${slotName(i)}`, b = n?.x ? BUB : "", bl = n?.x ? ", 메모 있음" : "";
@@ -303,7 +338,8 @@ function renderBoard(s) {
     if (n?.t === "good") return n.x ? tap(empty.replace(/^<span /, `<span aria-label="${nm} 칭찬${bl}" `).replace(/^<span (aria-label="[^"]*") (class="[^"]*")/, "<span $2 $1").replace(/<\/span>$/, BUB + "</span>")) : empty;
     return empty;
   };
-  const rows = [0, 1, 2, 3, 4].map(d => {
+  const list = () => { const ms = memoSort(memo); return weekBars(t) + (ms.length ? `<p style="font-weight:700;margin:16px 0 4px">선생님 메모</p>` : "") + ms.map(n => `<div class="wkmemo ${n.t === "warn" ? "warn" : ""}"><span>${n.t === "warn" ? "😢" : "👍"}</span><div><small>${DAY[n.d]}요일 ${slotName(n.i)} · ${esc(n.byName || look(s, n.by).name)}</small>${esc(n.x || (n.t === "warn" ? "주의가 필요했어요." : "칭찬 도장을 받았어요."))}<br><button type="button" class="fbbtn" data-memo="${n.k}">${s.fb?.[mon + "_" + n.k] ? "내 피드백 보기" : "💬 피드백 쓰기"}</button></div></div>`).join(""); };
+  const rows = t.sum ? list() : [0, 1, 2, 3, 4].map(d => {
     const bits = same ? (t.days || [])[d] || "" : "";
     const c = Array.from({ length: per[d] }, (_, i) => {
       if (lv(d) && i + 1 >= lv(d)) return `<span class="s off">${i + 1}<small>조퇴</small></span>`;
@@ -314,18 +350,18 @@ function renderBoard(s) {
     return `<div class="row ${d === today ? "today" : ""}"><span class="dl">${DAY[d]}</span><div class="slots">${c.join("")}</div></div>`;
   }).join("");
   const warns = Object.values(memo).filter(n => n.t === "warn").length;
-  $("board").innerHTML = `<h2>이번 주 도장판</h2><div class="sum"><b class="pct">${tot ? Math.round(got * 100 / tot) : 0}%</b><span>칭찬 도장 ${got}개 · 주의 ${warns}번</span></div>${rows}
-    <div class="leg">${(s.info?.looks || []).map(k => `<span style="color:${hex(k.color)}">${icon(k.icon, 16)}</span><span style="margin-left:-10px">${esc(k.name)} 칭찬</span>`).join("")}<span>😢 주의</span><span style="gap:4px"><span style="width:18px;height:18px">${BUB.replace('class="bub"','').replace('<svg','<svg width="18" height="18"')}</span>선생님 메모</span><span style="gap:4px"><span style="width:18px;height:18px">${FBUB.replace('class="fbub"',"").replace("<svg",'<svg width="18" height="18"')}</span>내 피드백</span></div><p class="note" style="margin-top:6px">말풍선을 누르면 내용을 보고 피드백을 남길 수 있어요.</p>`;
-  if (same) Object.keys(s.fb || {}).filter(k => k.startsWith(mon + "_")).forEach(k => { const el = $("board").querySelector(`[data-memo="${k.slice(mon.length + 1)}"]`); if (el) { el.insertAdjacentHTML("beforeend", FBUB); el.setAttribute("aria-label", el.getAttribute("aria-label") + ", 내 피드백 있음"); } });
-  const h = [...(t.hist || [])].filter(x => x.w !== mon).sort((a, b) => a.w < b.w ? 1 : -1).slice(0, 8);
-  $("histCard").classList.toggle("hidden", !h.length);
-  $("hist").innerHTML = h.map(x => { const p = x.w.split("-"); return `<div class="hist"><span>${+p[1]}월 ${+p[2]}일 주</span><b>${x.p}%</b></div>`; }).join("");
+  $("board").innerHTML = `<h2>${past ? "지난 도장판" : "이번 주 도장판"}</h2>${weekNav(weeks, mon, now)}<div class="sum"><b class="pct">${t.sum ? t.sum.p : tot ? Math.round(got * 100 / tot) : 0}%</b><span>${t.sum ? "이 주의 달성률" : `칭찬 도장 ${got}개 · 주의 ${warns}번`}</span></div>${rows}
+    <div class="leg ${t.sum ? "hidden" : ""}">${(s.info?.looks || []).map(k => `<span style="color:${hex(k.color)}">${icon(k.icon, 16)}</span><span style="margin-left:-10px">${esc(k.name)} 칭찬</span>`).join("")}<span>😢 주의</span><span style="gap:4px"><span style="width:18px;height:18px">${BUB.replace('class="bub"','').replace('<svg','<svg width="18" height="18"')}</span>선생님 메모</span><span style="gap:4px"><span style="width:18px;height:18px">${FBUB.replace('class="fbub"',"").replace("<svg",'<svg width="18" height="18"')}</span>내 피드백</span></div><p class="note ${t.sum ? "hidden" : ""}" style="margin-top:6px">말풍선을 누르면 내용을 보고 피드백을 남길 수 있어요.</p>`;
+  if (same && !t.sum) Object.keys(s.fb || {}).filter(k => k.startsWith(mon + "_")).forEach(k => { const el = $("board").querySelector(`[data-memo="${k.slice(mon.length + 1)}"]`); if (el) { el.insertAdjacentHTML("beforeend", FBUB); el.setAttribute("aria-label", el.getAttribute("aria-label") + ", 내 피드백 있음"); } });
+  const h = [...(t.hist || [])].filter(x => x.w !== now).sort((a, b) => a.w < b.w ? 1 : -1).slice(0, 8);
+  $("histCard").classList.toggle("hidden", !h.length || past);
+  $("hist").innerHTML = h.map(x => { const p = x.w.split("-"); return `<button type="button" class="hist" data-wk="${x.w}"><span>${+p[1]}월 ${+p[2]}일 주</span><b>${x.p}% ›</b></button>`; }).join("");
 }
 // 말풍선이 있는 칸을 누르면 선생님이 적은 내용을 보여줘요
 let memoId = null;
 function openMemoDlg(id) {
-  const s = st[key(links[cur])], n = s && newsOf(s).find(x => x.id === id); if (!n) return; memoId = id;
-  const dt = slotDate(n.week, n.d), warn = n.t === "warn", who = (s.notes || []).find(x => x.id === id)?.byName || look(s, n.by).name, mine = s.fb?.[id];
+  const s = st[key(links[cur])], n = s && [...newsOf(s), ...Object.values(s.wn || {}).flat()].find(x => x.id === id); if (!n) return; memoId = id;
+  const dt = slotDate(n.week, n.d), warn = n.t === "warn", who = n.byName || (s.notes || []).find(x => x.id === id)?.byName || look(s, n.by).name, mine = s.fb?.[id];
   $("memoKind").textContent = warn ? "😢 주의" : "👍 칭찬"; $("memoKind").style.color = warn ? "#b45309" : "#15803d";
   $("memoWhen").textContent = `${dt.getMonth() + 1}월 ${dt.getDate()}일 ${DAY[n.d]}요일 ${slotName(n.i)} · ${who}`;
   $("memoText").textContent = n.x || (warn ? "주의가 필요했어요." : "칭찬 도장을 받았어요.");
@@ -341,11 +377,14 @@ $("fbSave").onclick = async () => {
   b.disabled = false;
 };
 $("fbDel").onclick = async () => { if (!confirm("남긴 피드백을 지울까요?")) return; try { await deleteDoc(fbRef()); $("memoDlg").close(); } catch (e) { say("fbMsg", "지우지 못했어요. 잠시 뒤 다시 눌러 주세요"); } };
-$("board").onclick = e => { const b = e.target.closest("[data-memo]"); if (b) openMemoDlg(st[key(links[cur])].stu.week + "_" + b.dataset.memo); };
+const goWeek = w => { if (!w) return; viewWeek = w; render(); };
+$("board").onclick = e => { const g = e.target.closest("[data-wk]"); if (g) return goWeek(g.dataset.wk); const b = e.target.closest("[data-memo]"); if (b) openMemoDlg((viewWeek || monday()) + "_" + b.dataset.memo); };
+$("board").onchange = e => { if (e.target.matches("[data-wksel]")) goWeek(e.target.value); };
+$("hist").onclick = e => { const g = e.target.closest("[data-wk]"); if (g) { goWeek(g.dataset.wk); scrollTo(0, 0); } };
 $("feed").onclick = e => { const b = e.target.closest("[data-note]"); if (b) openMemoDlg(b.dataset.note); };
 $("memoClose").onclick = () => $("memoDlg").close();
 $("memoDlg").onclick = e => { if (e.target === $("memoDlg")) $("memoDlg").close(); };
-$("kids").onclick = e => { const b = e.target.closest("[data-k]"); if (!b) return; if (b.dataset.k === "add") return openLink(); cur = +b.dataset.k; render(); };
+$("kids").onclick = e => { const b = e.target.closest("[data-k]"); if (!b) return; if (b.dataset.k === "add") return openLink(); cur = +b.dataset.k; viewWeek = null; render(); };
 $("nav").onclick = e => { const b = e.target.closest("[data-v]"); if (!b) return; view = b.dataset.v; render(); scrollTo(0, 0); };
 async function unlink(l) { try { await deleteDoc(pref(l)); } catch (e) {} forget(l); }
 $("unlinks").onclick = e => { const b = e.target.closest("[data-un]"); if (b && confirm("연결을 끊을까요? 다시 보려면 선생님께 새 코드를 받아야 해요.")) unlink(links[+b.dataset.un]); };
